@@ -430,6 +430,8 @@ const creditos = (f) => (f && f.fuente ? `<p class="creditos">Foto${f.autor ? ` 
 
 function hojaTema(h) {
   const t = h.temas[h.i]; const p = h.partes; const m = st.movil || {};
+  // Aún creando las 5 versiones (o no ha salido): el aviso, sin nada más
+  if (!t) return `<div class="hoja-cab"><b>Creando tu tema</b><button class="cerrar" data-accion="cerrar">✕</button></div>${cargando(st.ocupado || 'Un momento…')}`;
   const yaGuardado = st.mis.some((x) => x.id === t.id);
   return `<div class="hoja-cab"><b>${esc(t.nombre)}</b><button class="cerrar" data-accion="cerrar">✕</button></div>
     <div class="tema-vista">${movilEnPequeno(t, { grande: true })}</div>
@@ -559,7 +561,13 @@ function pintarHoja() {
   if (!d) { d = document.createElement('div'); d.id = 'hoja'; d.innerHTML = '<div class="velo" data-accion="cerrar"></div><div class="panel"></div>'; document.body.appendChild(d); }
   document.body.classList.add('con-hoja');
   const h = st.hoja; const panel = d.querySelector('.panel'); const y = panel.scrollTop;
-  panel.innerHTML = ({ tema: hojaTema, fondo: hojaFondo, pack: hojaPack, letra: hojaLetra, editor: hojaEditor, ajustes: hojaAjustes, iconosListos: hojaIconosListos }[h.tipo] || (() => ''))(h);
+  try {
+    panel.innerHTML = ({ tema: hojaTema, fondo: hojaFondo, pack: hojaPack, letra: hojaLetra, editor: hojaEditor, ajustes: hojaAjustes, iconosListos: hojaIconosListos }[h.tipo] || (() => ''))(h);
+  } catch (e) {
+    // Que nunca se quede la hoja en blanco: el error a la vista y a Manager Dev
+    ManagerStats.fallo(e, `hoja ${h.tipo}`);
+    panel.innerHTML = `<div class="hoja-cab"><b>Algo ha fallado</b><button class="cerrar" data-accion="cerrar">✕</button></div><p class="error">${esc(e.message)}</p>`;
+  }
   panel.scrollTop = y;
   pintarIconos(panel);
   if (h.tipo === 'fondo') prepararArrastre(panel);
@@ -613,7 +621,7 @@ async function buscar(para, texto, { evento = null, mas = false } = {}) {
 async function abrirTemaDeImagen(img, { texto = '', evento = null } = {}) {
   abrirHoja({ tipo: 'tema', temas: [], i: 0, partes: partesBase() }); st.ocupado = 'Sacando los colores de la foto y creando 5 versiones…'; pintarHoja();
   try {
-    const temas = await cincoTemas(img, { texto: texto || img.titulo, evento: evento && EVENTOS.find((e) => e.id === evento), estilos: st.estilos, origen: img.local ? 'foto' : 'imagen' });
+    const temas = await Promise.race([new Promise((_, mal) => setTimeout(() => mal(new Error('la foto tarda demasiado en descargarse')), 45_000)), cincoTemas(img, { texto: texto || img.titulo, evento: evento && EVENTOS.find((e) => e.id === evento), estilos: st.estilos, origen: img.local ? 'foto' : 'imagen' })]);
     recordar(temas); aprender('ver', { texto });
     const g = gustos(); const fav = Object.entries(g.variantes).sort((a, b) => b[1] - a[1])[0]?.[0];
     st.hoja = { tipo: 'tema', temas, i: Math.max(0, temas.findIndex((t) => t.variante === fav)), partes: partesBase() }; st.ocupado = '';
