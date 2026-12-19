@@ -1,0 +1,122 @@
+name: Publicar versión
+
+# Se compila en tus Macs (Mac mini / MacBook Pro), que no gastan minutos de GitHub (etiqueta mis-macs: el agente de
+# Compilaciones pone el runner solo a este repositorio).
+# Cada cambio en la app crea una versión v1.N en Releases con ImaginArt.apk. La app la busca sola al abrirse (y en
+# Ajustes › Actualizar) por el servicio de Manager Dev, que solo da los enlaces a personas invitadas.
+# Sale EN PRUEBAS (prerelease): solo la reciben los testers hasta que pulses «Publicar para todos» en Manager Dev.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'android/**'
+      - '.github/workflows/publicar.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: [self-hosted, mis-macs]
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      numero: ${{ steps.v.outputs.numero }}
+    steps:
+      # Solo main y las etiquetas (la rama «galeria», con las fotos de los temas de la gente, no hace falta)
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Historial de main y versiones
+        run: git fetch --no-tags --unshallow origin main && git fetch --force origin 'refs/tags/v1.*:refs/tags/v1.*' || true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # Si la página tiene un error de sintaxis no se publica nada
+      - name: Comprobar la página
+        run: |
+          for f in web/js/*.js; do node --check "$f"; done
+      - name: Número de versión
+        id: v
+        run: |
+          ULTIMA=$(git tag -l 'v1.*' | sed 's/^v1\.//' | sort -n | tail -1)
+          N=$(( ${ULTIMA:-0} + 1 ))
+          echo "tag=v1.$N" >> "$GITHUB_OUTPUT"
+          echo "numero=$N" >> "$GITHUB_OUTPUT"
+          echo "anterior=${ULTIMA:+v1.$ULTIMA}" >> "$GITHUB_OUTPUT"
+      - name: Crear la versión
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ANTERIOR="${{ steps.v.outputs.anterior }}"
+          RANGO=$([ -n "$ANTERIOR" ] && echo "$ANTERIOR..HEAD" || echo "HEAD")
+          {
+            echo "## Novedades"; echo
+            git log --no-merges --format='- %s' $RANGO | head -30
+            echo; echo "## Instalar"; echo
+            echo "- **Android:** ImaginArt.apk (o desde la app: Ajustes › Actualizar)."
+          } > notas.md
+          # version.json: lo que leen las apps para saber si hay versión nueva (sin gastar consultas de la API de GitHub)
+          echo "{\"tag\":\"${{ steps.v.outputs.tag }}\",\"numero\":${{ steps.v.outputs.numero }}}" > version.json
+          gh release create "${{ steps.v.outputs.tag }}" version.json --target "${{ github.sha }}" --title "ImaginArt ${{ steps.v.outputs.tag }}" --notes-file notas.md --prerelease
+
+  android:
+    needs: version
+    runs-on: [self-hosted, mis-macs]
+    timeout-minutes: 180 # con la espera del turno
+    permissions:
+      contents: write
+    steps:
+      # En cola: una compilación pesada a la vez en cada Mac, compartido entre todas las apps (con varias a la vez se
+      # quedaba sin memoria y se reiniciaba, y dos de Android se rompían el SDK la una a la otra)
+      - name: Esperar turno en el Mac
+        if: runner.environment == 'self-hosted'
+        run: |
+          D="$HOME/github-compilar/turnos"; mkdir -p "$D"
+          TURNOS=1 # cuántas a la vez
+          # El proceso del runner que hace esta compilación: si ya no existe, su turno se libera al momento
+          W=$PPID; while [ "${W:-1}" -gt 1 ] && ! ps -o command= -p "$W" | grep -q Runner.Worker; do W=$(ps -o ppid= -p "$W" | tr -d ' '); done
+          [ "${W:-1}" -gt 1 ] || W=""
+          while true; do
+            for i in $(seq 1 "$TURNOS"); do
+              # Turno de una compilación que se cortó (el Mac se reinició, se canceló…): su runner ya no está, o lleva más de 2 horas
+              P=$(awk '{print $3}' "$D/$i/quien" 2>/dev/null || true)
+              if [ -d "$D/$i" ] && { { [ -n "$P" ] && ! kill -0 "$P" 2>/dev/null; } || [ -n "$(find "$D/$i" -maxdepth 0 -mmin +120)" ]; }; then echo "Libero el turno $i (se cortó: $(cat "$D/$i/quien" 2>/dev/null))"; rm -rf "$D/$i"; fi
+              if mkdir "$D/$i" 2>/dev/null; then echo "$GITHUB_REPOSITORY $GITHUB_JOB $W" > "$D/$i/quien"; echo "TURNO_MAC=$D/$i" >> "$GITHUB_ENV"; echo "Turno $i"; exit 0; fi
+            done
+            echo "Esperando turno: $(cat "$D"/*/quien 2>/dev/null | tr '\n' ' ')"; sleep 20
+          done
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      # En tus Macs no tiene por qué estar el SDK de Android: lo instala (solo la primera vez)
+      - uses: android-actions/setup-android@v3
+        # Solo platform-tools: el paquete «tools» que pide por defecto ya no existe
+        with: { packages: platform-tools }
+      - name: SDK de Android sin piezas a medias
+        # Si dos compilaciones instalan a la vez la misma pieza, puede quedar a medias: se quita y se vuelve a instalar
+        run: for d in "$ANDROID_HOME"/build-tools/* "$ANDROID_HOME"/platforms/*; do [ -e "$d" ] || continue; [ -f "$d/package.xml" ] && [ -f "$d/source.properties" ] || { echo "Quito $d (a medias)"; rm -rf "$d"; }; done
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Compilar la APK
+        run: |
+          N="${{ needs.version.outputs.numero }}"
+          gradle -p android assembleRelease --no-daemon -PversionCode="$N" -PversionName="1.$N" 2>&1 | tee compilacion.log || {
+            grep -E '^e: |error:' compilacion.log | head -40 | while IFS= read -r l; do echo "::error::$l"; done
+            exit 1
+          }
+          cp android/app/build/outputs/apk/release/app-release.apk ImaginArt.apk
+      - name: Añadir a la versión
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ needs.version.outputs.tag }}" ImaginArt.apk --clobber
+      - name: Dejar el turno en el Mac
+        if: always() && env.TURNO_MAC != ''
+        run: rm -rf "$TURNO_MAC"
