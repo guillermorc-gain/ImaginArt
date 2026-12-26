@@ -6,10 +6,12 @@ import ManagerStats from './manager-stats.js';
 import ManagerPuerta from './manager-puerta.js';
 import { APP, NOMBRE, REPO, SERVICIO } from './config.js';
 import { filtroCss, lch, hexALch, VARIANTES, contraste } from './color.js';
-import { urlPara, buscarSonidos, letras as todasLetras, archivosLetra, cssLetra, coleccionesIconos, paginas, PAGINAS } from './fuentes.js';
-import { proximos, INSPIRACION, EVENTOS } from './eventos.js';
+import { urlPara, vistaDe, buscarSonidos, sonidosIncluidos, letras as todasLetras, archivosLetra, cssLetra, coleccionesIconos, paginas, PAGINAS } from './fuentes.js';
+import { proximos, EVENTOS, seLeeBien } from './eventos.js';
+import { INSPIRACION, ideasPara, temaDe, eventoDe, barajar } from './ideas.js';
 import { dibujar, PACKS, FORMAS, ESTILOS } from './iconos.js';
 import { marcaDe, queSeCambia } from './marcas.js';
+import { buscarImagenes } from './fuentes.js';
 import { cincoTemas, ideasDe, crearSola, aprender, gustos, nuevoId, temasDeColor } from './creador.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -21,14 +23,17 @@ function toast(t, ms = 3200) { const e = $('#toast'); e.textContent = t; e.class
 
 const AJUSTES_BASE = {
   apariencia: 'sistema', coloresDelTema: true, autoCrear: true, compartirAuto: true, copiaAuto: true, fuentes: null,
-  inicio: { columnas: 4, nombres: true, tamano: 1, dock: true }, actualizado: 0,
+  inicio: { columnas: 4, nombres: true, tamano: 1, dock: true, iconosEn: 'ambos', reloj: true }, actualizado: 0,
 };
+const conBase = (a) => ({ ...AJUSTES_BASE, ...a, inicio: { ...AJUSTES_BASE.inicio, ...a?.inicio } });
 const st = {
-  pestana: leerLocal('pestana', 'inicio'), ajustes: { ...AJUSTES_BASE, ...leerLocal('ajustes', {}) }, hoja: null, version: null, movil: null,
-  mis: leerLocal('mis', []), auto: leerLocal('autoTemas', []), aplicado: leerLocal('aplicado', null), galeria: [], galeriaOrden: 'aplicado', estilos: null,
+  pestana: leerLocal('pestana', 'inicio'), ajustes: conBase(leerLocal('ajustes', {})), hoja: null, version: null, movil: null,
+  mis: leerLocal('mis', []), auto: leerLocal('autoTemas', []).filter((g) => g.v === 2), // los de antes eran la misma foto cinco veces
+  aplicado: leerLocal('aplicado', null), galeria: [], galeriaOrden: 'aplicado', estilos: null,
   busqueda: { texto: '', imagenes: [], cargando: false, pagina: 1, para: 'crear' }, fondos: { texto: '', imagenes: [], cargando: false, pagina: 1 },
   apps: null, iconosHechos: new Map(), colecciones: null, letras: { lista: null, texto: '', cat: '', alfabeto: 'latin', muestra: 'ImaginArt 12:45', pagina: 1 },
-  sonidos: { texto: '', lista: [], cargando: false, actuales: null, sonando: '' }, nueva: null, esperandoNavegador: false, errorEntrar: '', ocupado: '',
+  semilla: new Date().toDateString(), fondosPuestos: leerLocal('fondosPuestos', {}),
+  sonidos: { texto: '', lista: [], propios: [], tipo: '', cargando: false, actuales: null, sonando: '' }, nueva: null, esperandoNavegador: false, errorEntrar: '', ocupado: '',
 };
 
 // ---------- Apariencia de la app: la del tema aplicado o la de siempre ----------
@@ -45,7 +50,7 @@ function aplicarApariencia() {
   r.setProperty('--linea', c.modo === 'claro' ? 'rgba(20,16,40,.1)' : 'rgba(255,255,255,.09)');
   document.documentElement.dataset.modo = c.modo;
   const letra = st.aplicado?.partes?.letra ? st.aplicado.tema?.letra : null;
-  if (letra?.id) { cargarLetra(letra.id, letra.familia); r.setProperty('--letra-titulos', `'${letra.familia}'`); } else r.removeProperty('--letra-titulos');
+  if (seLeeBien(letra?.id)) { cargarLetra(letra.id, letra.familia); r.setProperty('--letra-titulos', `'${letra.familia}'`); } else r.removeProperty('--letra-titulos');
   nativo.tema(c.modo === 'oscuro', c.fondo);
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', aplicarApariencia);
@@ -90,7 +95,7 @@ async function hacerCopia() {
 async function restaurarCopia(silencioso = false) {
   try {
     const [d, temas] = await Promise.all([galeria.leerAjustes(), galeria.misTemas()]);
-    if (d?.ajustes && (d.ajustes.actualizado || 0) > (st.ajustes.actualizado || 0)) { st.ajustes = { ...AJUSTES_BASE, ...d.ajustes }; guardarLocal('ajustes', st.ajustes); }
+    if (d?.ajustes && (d.ajustes.actualizado || 0) > (st.ajustes.actualizado || 0)) { st.ajustes = conBase(d.ajustes); guardarLocal('ajustes', st.ajustes); }
     if (d?.gustos && !leerLocal('gustos', null)) guardarLocal('gustos', d.gustos);
     const ids = new Set(st.mis.map((t) => t.id));
     const nuevos = temas.filter((t) => !ids.has(t.id));
@@ -112,13 +117,12 @@ function guardarTema(t, avisar = true) {
   if (avisar) toast('Guardado en «Mis temas» (y en tu copia de la nube)');
 }
 function borrarTema(id) {
+  aprender('quitar', { tema: st.mis.find((t) => t.id === id) });
   st.mis = st.mis.filter((t) => t.id !== id); guardarLocal('mis', st.mis);
   galeria.borrarMio(id).catch(() => {});
-  aprender('quitar', { tema: st.mis.find((t) => t.id === id) });
 }
 
 // ---------- Aplicar ----------
-const PARTES = [['fondo', 'Fondo de pantalla'], ['colores', 'Colores'], ['iconos', 'Iconos'], ['letra', 'Letra'], ['sonido', 'Sonido de notificación']];
 async function iconosDelTema(t, colores = t.colores) {
   const apps = await misApps();
   const pack = { ...t.iconos };
@@ -126,7 +130,49 @@ async function iconosDelTema(t, colores = t.colores) {
   for (const a of apps) iconos[a.paquete] = await dibujar(a, pack, colores);
   return iconos;
 }
-async function aplicar(t, partes) {
+/**
+ * Pone un fondo. Si esa versión de la foto no se puede descargar, prueba con las otras (la original y la de vista
+ * previa grande): solo falla si no va ninguna.
+ */
+async function ponerFondoSeguro(f, { donde = 'ambos', filtro = null } = {}) {
+  const local = f.local && !/^https?:/.test(f.url);
+  const { ancho, alto } = pantalla();
+  const urls = local ? [f.url] : [...new Set([urlPara(f, ancho, alto), /\.tiff?$/i.test(f.url) ? '' : f.url, urlPara(f, ancho, Math.round(alto * 0.55)), vistaDe(f, true), vistaDe(f)].filter(Boolean))];
+  let error = null;
+  for (const url of urls) {
+    try {
+      await nativo.ponerFondo({ url, donde, foco: f.foco, zoom: f.zoom || 1, filtro });
+      const puesto = { vista: vistaDe(f, true), url: f.url, ancho: f.ancho, foco: f.foco, filtro };
+      st.fondosPuestos = { ...st.fondosPuestos, ...(donde !== 'bloqueo' ? { inicio: puesto } : {}), ...(donde !== 'inicio' ? { bloqueo: puesto } : {}) };
+      guardarLocal('fondosPuestos', st.fondosPuestos);
+      return;
+    } catch (e) { error = e; }
+  }
+  ManagerStats.fallo(error, 'fondo');
+  throw new Error(/HTTP|conexi/i.test(error?.message) ? 'la página de la foto no la deja descargar: prueba con otra' : error?.message || 'no se pudo');
+}
+const PARTES = [['fondo', 'Fondo de pantalla'], ['colores', 'Colores'], ['iconos', 'Iconos'], ['letra', 'Letra'], ['sonido', 'Sonido de notificación'], ['tono', 'Tono de llamada'], ['despertador', 'Alarma']];
+// Los sonidos de un tema: parte de la hoja → tipo de sonido del móvil
+const SONIDOS_TEMA = [['sonido', 'notificacion', 'Sonido de notificación'], ['tono', 'llamada', 'Tono de llamada'], ['despertador', 'alarma', 'Alarma']];
+const opcionesDeSonido = new Map();
+const palabrasDeSonido = (t) => t.sonido?.busca || t.busqueda || t.nombre || '';
+/** Los sonidos que le van a un tema para un tipo, el mejor primero (de los que van en la app: siempre se pueden oír y poner). */
+function sonidosPara(t, tipo) {
+  const q = palabrasDeSonido(t); const k = `${tipo}|${q}`;
+  if (!opcionesDeSonido.has(k)) opcionesDeSonido.set(k, (async () => {
+    const delTipo = (l) => l.filter((s) => s.tipo === tipo);
+    const van = delTipo(await buscarSonidos(`${q} ${temaDe(t.busqueda || t.nombre)?.en || ''}`, { tipo, soloIncluidos: true }));
+    return [...van, ...barajar(delTipo(await sonidosIncluidos()), q).filter((s) => !van.includes(s))];
+  })().then((l) => { if (!l.length) opcionesDeSonido.delete(k); return l; }));
+  return opcionesDeSonido.get(k);
+}
+/** El sonido que se pondrá (el mismo que se oye en la muestra): el que se haya elegido o el que mejor le va. */
+async function sonidoDelTema(t, tipo) {
+  const l = await sonidosPara(t, tipo);
+  return l.find((s) => s.id === t.sonidos?.[tipo]) || l[0] || null;
+}
+async function aplicar(t, partesPedidas) {
+  const partes = { ...partesPedidas };
   const pasos = []; const fallos = [];
   const paso = (txt) => { st.ocupado = txt; pintarHoja(); };
   try {
@@ -134,25 +180,31 @@ async function aplicar(t, partes) {
     if (partes.fondo && t.fondo) {
       paso('Poniendo el fondo a la medida de tu pantalla…');
       try {
-        const url = t.fondo.local && !/^https?:/.test(t.fondo.url) ? t.fondo.url : urlPara(t.fondo, pantalla().ancho, pantalla().alto);
-        await nativo.ponerFondo({ url, donde: partes.donde || 'ambos', foco: t.fondo.foco, zoom: t.fondo.zoom || 1, filtro: t.fondo.filtro });
+        await ponerFondoSeguro(t.fondo, { donde: partes.donde || 'ambos', filtro: t.fondo.filtro });
         pasos.push('fondo');
-      } catch (e) { fallos.push(`fondo (${e.message})`); }
+      } catch (e) { partes.fondo = false; fallos.push(`fondo (${e.message})`); }
     }
     if (partes.iconos) {
       paso('Dibujando los iconos de tus apps…');
-      try { const ic = await iconosDelTema(t); await nativo.guardarIconos(t.id, ic); pasos.push('iconos'); } catch (e) { fallos.push(`iconos (${e.message})`); }
+      try { const ic = await iconosDelTema(t); await nativo.guardarIconos(t.id, ic); pasos.push('iconos'); } catch (e) { partes.iconos = false; fallos.push(`iconos (${e.message})`); }
     }
     if (partes.letra && t.letra?.id) {
       paso('Descargando la letra…');
-      try { const a = await archivosLetra(t.letra.id); if (a.ttf) await nativo.instalarLetra(t.letra.familia, a.ttf); pasos.push('letra'); } catch (e) { fallos.push(`letra (${e.message})`); }
+      try { const a = await archivosLetra(t.letra.id); if (a.ttf) await nativo.instalarLetra(t.letra.familia, a.ttf); pasos.push('letra'); } catch (e) { partes.letra = false; fallos.push(`letra (${e.message})`); }
     }
-    if (partes.sonido && t.sonido) {
-      paso('Buscando el sonido…');
+    for (const [parte, tipo, nombre] of SONIDOS_TEMA) {
+      if (!partes[parte]) continue;
+      paso(`Poniendo: ${nombre.toLowerCase()}…`);
       try {
-        let s = t.sonido.url ? t.sonido : (await buscarSonidos(t.sonido.busca || t.busqueda || t.nombre, { tipo: 'notificacion' }))[0];
-        if (s) { const r = await nativo.ponerSonido(s.url, 'notificacion', s.titulo || t.nombre); if (r?.permiso === false) fallos.push('sonido (da el permiso y vuelve a aplicar)'); else pasos.push('sonido'); }
-      } catch (e) { fallos.push(`sonido (${e.message})`); }
+        const s = await sonidoDelTema(t, tipo); if (!s) throw new Error('no hay ninguno');
+        const r = await nativo.ponerSonido(s.url, tipo, s.titulo);
+        if (r?.permiso === false) {
+          // Falta el permiso de Android: vale para todos los sonidos, no se pregunta tres veces
+          for (const [x] of SONIDOS_TEMA) if (!pasos.includes(x)) partes[x] = false;
+          fallos.push('sonidos (da el permiso a ImaginArt y vuelve a aplicar)'); break;
+        }
+        pasos.push(parte);
+      } catch (e) { partes[parte] = false; fallos.push(`${nombre.toLowerCase()} (${e.message})`); }
     }
     st.aplicado = { tema: t, partes: { ...partes }, en: ahora() };
     guardarLocal('aplicado', st.aplicado);
@@ -172,7 +224,8 @@ async function aplicar(t, partes) {
 /** Lo que necesita la pantalla de inicio de ImaginArt (la nativa). */
 function enviarAjustesInicio() {
   const a = st.aplicado;
-  nativo.ajustesInicio({ ...st.ajustes.inicio, colores: a?.partes?.colores ? a.tema.colores : null, letra: a?.partes?.letra ? a.tema.letra?.familia : null,
+  const l = a?.partes?.letra ? a.tema.letra : null;
+  nativo.ajustesInicio({ ...st.ajustes.inicio, colores: a?.partes?.colores ? a.tema.colores : null, letra: l?.familia || null, letraNombres: seLeeBien(l?.id) ? l.familia : null,
     iconos: a?.partes?.iconos ? a.tema.id : (leerLocal('packIconos', null) || null) });
 }
 
@@ -185,7 +238,7 @@ async function volverAlOriginal(que) {
     if (todo || que === 'sonidos') await nativo.restaurarSonidos();
     if (st.aplicado) {
       const p = { ...st.aplicado.partes };
-      if (todo) st.aplicado = null; else { if (que === 'sonidos') p.sonido = false; else p[que] = false; st.aplicado.partes = p; }
+      if (todo) st.aplicado = null; else { if (que === 'sonidos') SONIDOS_TEMA.forEach(([x]) => { p[x] = false; }); else p[que] = false; st.aplicado.partes = p; }
       guardarLocal('aplicado', st.aplicado);
     }
     enviarAjustesInicio(); aplicarApariencia();
@@ -197,36 +250,38 @@ async function volverAlOriginal(que) {
 
 // ---------- Apps del móvil (para los iconos) ----------
 async function misApps() {
-  if (!st.apps) st.apps = await nativo.apps().catch(() => []);
-  return st.apps;
+  // Si falla no se recuerda (si no, no saldría ningún icono hasta cerrar la app)
+  misApps.p ||= nativo.apps().catch(() => []).then((l) => { misApps.p = null; if (l.length) st.apps = l; return l; });
+  return st.apps || misApps.p;
 }
 async function iconoDe(app, pack, colores) {
   const k = `${pack.coleccion}|${pack.estilo}|${pack.forma}|${colores.primario}|${colores.secundario}|${app.paquete}`;
   if (!st.iconosHechos.has(k)) st.iconosHechos.set(k, dibujar(app, pack, colores, 144).catch(() => ''));
   return st.iconosHechos.get(k);
 }
-/** Rellena los <img data-icono> de la pantalla con los iconos del pack (sin bloquear). */
-async function pintarIconos(raiz = document) {
-  const apps = await misApps();
-  for (const im of raiz.querySelectorAll('img[data-icono]')) {
-    const [clave, i] = im.dataset.icono.split('#');
-    const p = PACK_DE.get(clave); const a = apps[Number(i)];
-    if (!p || !a) continue;
-    iconoDe(a, p.pack, p.colores).then((src) => { if (src) im.src = src; });
-  }
+/** Rellena los <img data-icono> de la pantalla con los iconos del pack, según se van viendo (sin bloquear). */
+async function rellenarIcono(im) {
+  // La clave lleva colores («#D4AF37»): el número de la app es lo que va tras la última almohadilla
+  const j = im.dataset.icono.lastIndexOf('#'); const p = PACK_DE.get(im.dataset.icono.slice(0, j));
+  const a = (await misApps())[Number(im.dataset.icono.slice(j + 1))];
+  if (!p) return;
+  if (!a) { im.style.visibility = 'hidden'; return; }
+  const src = await iconoDe(a, p.pack, p.colores); if (src) im.src = src;
 }
+const alVerIcono = new IntersectionObserver((l) => l.forEach((e) => { if (e.isIntersecting) { alVerIcono.unobserve(e.target); rellenarIcono(e.target); } }), { rootMargin: '300px' });
+function pintarIconos(raiz = document) { for (const im of raiz.querySelectorAll('img[data-icono]:not([src])')) alVerIcono.observe(im); }
 const PACK_DE = new Map(); // clave → { pack, colores } para pintarIconos
 const claveDe = (pack, colores) => { const k = `${pack.coleccion}|${pack.estilo}|${pack.forma}|${colores.primario}|${colores.secundario}|${colores.modo}`; PACK_DE.set(k, { pack, colores }); return k; };
 
 // ---------- Fondo duotono (la vista previa: el móvil hace lo mismo al ponerlo) ----------
 const duotonos = new Map();
-function vistaFondo(f) {
+function vistaFondo(f, grande = false) {
   if (!f) return '';
-  if (!f.filtro?.duotono) return f.vista || f.url;
+  if (!f.filtro?.duotono) return vistaDe(f, grande);
   const k = claveDuo(f);
   if (!duotonos.has(k)) {
     duotonos.set(k, '');
-    nativo.miniatura(f.vista || f.url, 900).then((d) => new Promise((ok) => {
+    nativo.miniatura(vistaDe(f, true), 900).then((d) => new Promise((ok) => {
       const img = new Image(); img.onload = () => {
         const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
         const px = x.getImageData(0, 0, c.width, c.height); const a = hexRgb(f.filtro.duotono[0]); const b = hexRgb(f.filtro.duotono[1]);
@@ -235,28 +290,57 @@ function vistaFondo(f) {
       }; img.src = d;
     })).then((u) => { duotonos.set(k, u); document.querySelectorAll(`[data-duo="${CSS.escape(k)}"]`).forEach((e) => { e.style.backgroundImage = `url("${u}")`; }); }).catch(() => {});
   }
-  return duotonos.get(k) || f.vista || f.url;
+  return duotonos.get(k) || vistaDe(f, grande);
 }
 const hexRgb = (h) => { const n = parseInt(String(h).replace('#', ''), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 const claveDuo = (f) => `${f.vista}|${f.filtro.duotono.join()}`;
 /** Los atributos del fondo de una vista previa (imagen con su filtro, o degradado si no tiene foto). */
-function attrsFondo(f, colores) {
+function attrsFondo(f, colores, grande = false) {
   if (!f) return `style="background:linear-gradient(160deg, ${colores.primario}, ${colores.secundario} 60%, ${colores.fondo})"`;
-  const u = vistaFondo(f);
+  const u = vistaFondo(f, grande);
   return `style="background-image:url(&quot;${esc(u)}&quot;);background-position:${(f.foco?.x ?? 0.5) * 100}% ${(f.foco?.y ?? 0.5) * 100}%;${f.filtro?.duotono ? '' : `filter:${filtroCss(f.filtro)}`}"${f.filtro?.duotono ? ` data-duo="${esc(claveDuo(f))}"` : ''}`;
 }
 
 // ---------- Vista de un tema: un móvil en pequeño ----------
-function movilEnPequeno(t, { grande = false } = {}) {
-  const c = t.colores; const k = claveDe(t.iconos || PACKS[0], c);
+const ICONOS_DE_SIEMPRE = { coleccion: 'ph', estilo: 'original', forma: 'squircle' };
+const horaDe = (small) => `12:45<small>${small || new Date().toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}</small>`;
+function movilEnPequeno(t, { grande = false, partes = null } = {}) {
+  const c = t.colores; const conIconos = !partes || partes.iconos; const conLetra = !partes || partes.letra;
+  const en = st.ajustes.inicio.iconosEn;
+  const k = claveDe(conIconos && (!grande || en !== 'cajon') ? t.iconos || PACKS[0] : ICONOS_DE_SIEMPRE, c);
   if (t.letra?.id) cargarLetra(t.letra.id, t.letra.familia);
   const n = grande ? 12 : 4;
+  // Como quedará: si el fondo de inicio no se cambia, el que hay
+  const cambia = !partes || (partes.fondo && partes.donde !== 'bloqueo');
+  const f = cambia ? t.fondo : st.fondosPuestos.inicio;
+  const nombres = grande && st.ajustes.inicio.nombres;
   return `<div class="movilito ${grande ? 'grande' : ''}" style="aspect-ratio:${proporcion()};--t-prim:${c.primario};--t-texto:${c.texto};--t-sup:${c.superficie}">
-    <div class="fondo-movil" ${attrsFondo(t.fondo, c)}></div>
-    <div class="reloj" style="font-family:'${esc(t.letra?.familia || 'inherit')}',sans-serif;color:${contraste('#FFFFFF', c.fondo) > 3 ? '#fff' : c.texto}">12:45<small>${new Date().toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}</small></div>
-    <div class="rejilla">${Array.from({ length: n }, (_, i) => `<img data-icono="${esc(k)}#${i}" alt="">`).join('')}</div>
-    ${grande ? `<div class="dock" style="background:${c.superficie}cc">${[0, 1, 2, 3].map((i) => `<img data-icono="${esc(k)}#${i + 12}" alt="">`).join('')}</div>` : ''}
+    ${cambia || f ? `<div class="fondo-movil" ${attrsFondo(f, c, grande)}></div>` : '<div class="fondo-movil se-queda"><span>Tu fondo de ahora</span></div>'}
+    <div class="reloj" style="${conLetra ? `font-family:'${esc(t.letra?.familia || 'inherit')}',sans-serif` : ''}">${horaDe()}</div>
+    <div class="rejilla">${Array.from({ length: n }, (_, i) => `<span><img data-icono="${esc(k)}#${i}" alt="">${nombres ? `<small style="${conLetra && seLeeBien(t.letra?.id) ? `font-family:'${esc(t.letra.familia)}'` : ''}">${esc(st.apps?.[i]?.nombre || '')}</small>` : ''}</span>`).join('')}</div>
+    ${grande ? `<div class="dock" style="background:${c.superficie}88">${[0, 1, 2, 3].map((i) => `<img data-icono="${esc(k)}#${i + 12}" alt="">`).join('')}</div>` : ''}
   </div>`;
+}
+/** La pantalla de bloqueo en pequeño. La hora sale con la letra del móvil: Android no deja cambiarla a las apps. */
+function bloqueoEnPequeno(f, colores, cambia = true, arrastrar = false) {
+  const x = cambia ? f : st.fondosPuestos.bloqueo;
+  return `<div class="movilito grande" ${arrastrar ? 'data-arrastrar' : ''} style="aspect-ratio:${proporcion()}">
+    ${cambia || x ? `<div class="fondo-movil" ${attrsFondo(x, colores, true)}></div>` : '<div class="fondo-movil se-queda"><span>Tu fondo de ahora</span></div>'}
+    <div class="candado">🔒</div><div class="reloj">${horaDe()}</div>
+    <div class="aviso-movil"><b>ImaginArt</b><span>Así se verá la pantalla de bloqueo</span></div></div>`;
+}
+const dosPantallas = (inicio, bloqueo) => `<div class="dos-pantallas"><figure>${inicio}<figcaption>Inicio</figcaption></figure><figure>${bloqueo}<figcaption>Bloqueo</figcaption></figure></div>`;
+/** La muestra de todo lo que trae un tema, antes de aplicarlo: letra, iconos con el nombre de tus apps, colores y sonido. */
+function muestraDelTema(t) {
+  const c = t.colores; const k = claveDe(t.iconos || PACKS[0], c); const fam = esc(t.letra?.familia || 'inherit');
+  return `<div class="muestra-tema" style="background:${c.fondo};color:${c.texto};border-color:${c.superficie}">
+    <small style="color:${c.textoSuave}">Letra · ${fam}</small>
+    <p class="m-hora" style="font-family:'${fam}'">12:45</p><p class="m-frase" style="font-family:'${fam}'">El veloz murciélago hindú · Aa Bb Ññ 123</p>
+    <small style="color:${c.textoSuave}">Iconos · ${esc(ESTILOS.find((e) => e[0] === t.iconos?.estilo)?.[1] || '')}, ${esc(FORMAS.find((e) => e[0] === t.iconos?.forma)?.[1] || '')}</small>
+    <div class="m-iconos">${Array.from({ length: 10 }, (_, i) => `<span><img data-icono="${esc(k)}#${i}" alt=""><i>${esc(st.apps?.[i]?.nombre || '')}</i></span>`).join('')}</div>
+    <small style="color:${c.textoSuave}">Colores</small>
+    <div class="m-colores">${[c.primario, c.secundario, c.acento, c.superficie, c.fondo].map((x) => `<i style="background:${x}"></i>`).join('')}<b style="background:${c.primario};color:${c.sobrePrimario}">Botón</b></div>
+</div>`;
 }
 const tarjetaTema = (t, accion = 'verTema', extra = '') => `<button class="tarjeta-tema" data-accion="${accion}" data-id="${esc(t.id)}" ${extra}>
   ${movilEnPequeno(t)}<span class="nombre-tema">${esc(t.nombre)}</span>
@@ -293,31 +377,48 @@ function inicio() {
   return `<section class="hero">
       <h1>¿Qué tema te apetece?</h1><p>Escribe lo que sea, en cualquier idioma: «navidad», «ferrari 812», «águila real», «桜»…</p>
       ${buscador('crear', '', 'Crea un tema de…')}
-      <div class="chips">${ev.slice(0, 4).map((e) => `<button class="chip" data-accion="buscarTema" data-q="${esc(e.busca)}" data-evento="${e.id}">${e.emoji} ${esc(e.nombre)}</button>`).join('')}
-        ${['Ferrari 812', 'Águila real', 'Aurora boreal', 'Cyberpunk neón'].map((q) => `<button class="chip" data-accion="buscarTema" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+      <div class="chips">${ev.slice(0, 3).map((e) => `<button class="chip" data-accion="buscarTema" data-q="${esc(e.nombre)}" data-evento="${e.id}">${e.emoji} ${esc(e.nombre)}</button>`).join('')}
+        ${[...ev.slice(0, 2).flatMap((e) => ideasPara(e.nombre, 2, st.semilla)), ...barajar(INSPIRACION, st.semilla).slice(0, 3).flatMap((c) => ideasPara(c.nombre, 1, st.semilla))].map((q) => `<button class="chip" data-accion="buscarTema" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
     </section>
+    ${st.movil?.esInicio ? `<section class="tarjeta vuelve"><div><b>🏠 Usas el inicio de ImaginArt</b><p class="muted peq">El de tu móvil sigue como lo dejaste.</p></div>${botonInicio()}</section>` : ''}
     ${a ? `<section class="tarjeta aplicado"><div>${movilEnPequeno(a.tema)}</div><div class="cuerpo"><small>Tu tema ahora</small><b>${esc(a.tema.nombre)}</b>
       <span class="muted">${PARTES.filter(([k]) => a.partes[k]).map(([, n]) => n).join(' · ') || 'Nada aplicado'}</span>
       <div class="botones"><button class="boton claro chico" data-accion="verTema" data-id="${esc(a.tema.id)}">Ver</button><button class="boton claro chico" data-accion="original" data-que="todo">↺ Volver a lo original</button></div></div></section>` : ''}
     <section><div class="titulo-seccion"><h2>✨ Creados para ti</h2><button class="enlace" data-accion="crearMas">${st.creandoSola ? 'Creando…' : 'Crear más'}</button></div>
-      ${st.auto.length ? st.auto.slice(0, 6).map((g) => `<p class="motivo">${esc(g.motivo)}</p><div class="carrusel">${recordar(g.temas).map((t) => tarjetaTema(t)).join('')}</div>`).join('')
+      ${st.creandoSola && st.auto.length ? cargando('Buscando escenas distintas y creando temas…') : ''}${st.auto.length ? st.auto.slice(0, 6).map((g) => `<p class="motivo">${esc(g.motivo)}</p><div class="carrusel">${recordar(g.temas).map((t) => tarjetaTema(t)).join('')}</div>`).join('')
         : st.creandoSola ? cargando('ImaginArt está creando temas para ti…') : '<p class="muted">Pulsa «Crear más»: ImaginArt busca fotos de los próximos eventos y de lo que te gusta y te hace temas.</p>'}</section>
-    <section><div class="titulo-seccion"><h2>📅 Próximos eventos</h2></div><div class="carrusel eventos">${ev.map((e) => `<button class="evento" data-accion="buscarTema" data-q="${esc(e.busca)}" data-evento="${e.id}" style="--c:${e.color}">
+    <section><div class="titulo-seccion"><h2>📅 Próximos eventos</h2></div><div class="carrusel eventos">${ev.map((e) => `<button class="evento" data-accion="buscarTema" data-q="${esc(e.nombre)}" data-evento="${e.id}" style="--c:${e.color}">
       <span class="emoji">${e.emoji}</span><b>${esc(e.nombre)}</b><small>${e.ahora ? 'Ahora' : e.dentro === 1 ? 'Mañana' : `En ${e.dentro} días`} · ${esc(e.donde)}</small></button>`).join('')}</div></section>
     <section><div class="titulo-seccion"><h2>🌍 Galería de todos</h2><div class="segmento">${[['aplicado', 'Más usados'], ['creado', 'Nuevos'], ['meGusta', 'Gustan']].map(([v, n]) => `<button class="${st.galeriaOrden === v ? 'on' : ''}" data-accion="ordenGaleria" data-v="${v}">${n}</button>`).join('')}</div></div>
       ${st.galeria === null ? cargando('Cargando la galería…') : st.galeria.length ? `<div class="rejilla-temas">${recordar(st.galeria).map((t) => tarjetaTema(t)).join('')}</div>` : '<p class="muted">Aún no hay temas compartidos. ¡Comparte el tuyo!</p>'}</section>
-    <section><div class="titulo-seccion"><h2>💡 Inspiración</h2></div>${INSPIRACION.map((c) => `<div class="inspira"><b>${c.emoji} ${esc(c.nombre)}</b><div class="chips">${c.ideas.slice(0, 6).map((q) => `<button class="chip" data-accion="buscarTema" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div></div>`).join('')}</section>`;
+    ${inspiracion()}`;
 }
 
+const inspiracion = () => `<section id="inspiracion"><div class="titulo-seccion"><h2>💡 Inspiración</h2><button class="enlace" data-accion="otrasIdeas">🎲 Otras ideas</button></div>${INSPIRACION.map((c) => `<div class="inspira"><b>${c.emoji} ${esc(c.nombre)}</b>
+  <div class="chips">${ideasPara(c.nombre, 4, st.semilla).map((q) => `<button class="chip" data-accion="buscarTema" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div></div>`).join('')}</section>`;
+
+function fotoHtml(im, i, accion) {
+  const p = pantalla(); const k = Math.min((im.ancho || 0) / p.ancho, (im.alto || 0) / p.alto);
+  return `<button class="foto" data-accion="${accion}" data-i="${i}" style="aspect-ratio:${proporcion()}"><img src="${esc(vistaDe(im))}" alt="" loading="lazy" referrerpolicy="no-referrer">
+    <span class="fuente">${esc(im.fuente.replace(/^Openverse · /, ''))}</span>${im.ancho ? `<span class="calidad ${k >= 1 ? 'top' : ''}">${im.ancho >= 3800 || im.alto >= 3800 ? '4K+' : `${Math.max(im.ancho, im.alto)} px`}</span>` : ''}${im.destacada ? '<span class="destacada">★</span>' : ''}</button>`;
+}
+// Una foto que no carga: se prueba otra vez al rato (a veces la página está saturada) y, si tampoco, se quita
+document.addEventListener('error', (ev) => {
+  const im = ev.target; if (im.tagName !== 'IMG' || !im.closest('.foto')) return;
+  if (im.dataset.otra) { im.closest('.foto').remove(); return; }
+  im.dataset.otra = '1'; const u = im.src; setTimeout(() => { im.removeAttribute('src'); im.src = u; }, 1500 + Math.random() * 1500);
+}, true);
+const botonMas = (b, para) => (b.fin ? '<p class="muted centro peq">No hay más fotos de esto. Prueba una de las ideas de arriba.</p>' : `<button class="boton claro ancho" data-accion="masFotos" data-para="${para}"${b.cargando ? ' disabled' : ''}>${b.cargando ? 'Buscando más…' : 'Ver más'}</button>`);
+
 function rejillaImagenes(b, accion) {
+  const para = b === st.fondos ? 'fondos' : 'crear';
+  const ideas = b.texto ? `<p class="motivo">Ideas parecidas</p><div class="chips fila">${ideasPara(b.texto, 8, st.semilla).map((q) => `<button class="chip" data-accion="${para === 'fondos' ? 'buscarFondo' : 'buscarTema'}" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : '';
+  return ideas + rejillaDe(b, accion, para);
+}
+function rejillaDe(b, accion, para) {
   if (b.cargando && !b.imagenes.length) return cargando();
   if (!b.imagenes.length) return b.texto ? `<p class="muted">No ha salido nada${b.fallos ? ' (algunas páginas no responden: mira tu conexión)' : ''}. Prueba con otras palabras.</p>` : '';
-  const p = pantalla();
-  return `${b.traduccion?.ingles && b.traduccion.ingles.toLowerCase() !== b.texto.toLowerCase() ? `<p class="muted peq">Buscado también como «${esc(b.traduccion.ingles)}»${b.traduccion.todos?.length > 2 ? ` y en ${b.traduccion.todos.length - 1} idiomas` : ''}.</p>` : ''}
-    <div class="rejilla-fotos">${b.imagenes.map((im, i) => { const k = Math.min((im.ancho || 0) / p.ancho, (im.alto || 0) / p.alto);
-      return `<button class="foto" data-accion="${accion}" data-i="${i}" style="aspect-ratio:${proporcion()}"><img src="${esc(im.vista)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('.foto').remove()">
-        <span class="fuente">${esc(im.fuente.replace(/^Openverse · /, ''))}</span>${im.ancho ? `<span class="calidad ${k >= 1 ? 'top' : ''}">${im.ancho >= 3800 || im.alto >= 3800 ? '4K+' : `${Math.max(im.ancho, im.alto)} px`}</span>` : ''}${im.destacada ? '<span class="destacada">★</span>' : ''}</button>`; }).join('')}</div>
-    ${b.imagenes.length >= 20 ? `<button class="boton claro ancho" data-accion="masFotos" data-para="${b === st.fondos ? 'fondos' : 'crear'}">${b.cargando ? 'Cargando…' : 'Ver más'}</button>` : ''}`;
+  return `<div class="rejilla-fotos" data-rejilla="${para}">${b.imagenes.map((im, i) => fotoHtml(im, i, accion)).join('')}</div><div data-mas="${para}">${botonMas(b, para)}</div>`;
 }
 
 function crear() {
@@ -336,10 +437,10 @@ function fondos() {
   const b = st.fondos; const ev = proximos(40).slice(0, 4);
   return `<section class="hero pequeno"><h1>Fondos de pantalla</h1><p>En la máxima calidad, recortados a tu pantalla (${pantalla().ancho} × ${pantalla().alto}).</p>
     ${buscador('fondos', b.texto, 'Busca fondos de lo que sea…')}
-    <div class="chips">${ev.map((e) => `<button class="chip" data-accion="buscarFondo" data-q="${esc(e.busca)}">${e.emoji} ${esc(e.nombre)}</button>`).join('')}
-      ${['montañas 4k', 'espacio nebulosa', 'minimalista', 'coches deportivos', 'animales salvajes', 'arte clásico', 'océano', 'ciudad de noche'].map((q) => `<button class="chip" data-accion="buscarFondo" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+    <div class="chips">${ev.map((e) => `<button class="chip" data-accion="buscarFondo" data-q="${esc(e.nombre)}">${e.emoji} ${esc(e.nombre)}</button>`).join('')}
+      ${barajar(['Naturaleza', 'Espacio', 'Minimalista', 'Coches', 'Animales', 'Arte', 'Océano', 'Ciudades', 'Estilos'], st.semilla).flatMap((t) => ideasPara(t, 1, st.semilla)).map((q) => `<button class="chip" data-accion="buscarFondo" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
     <div class="botones"><button class="boton claro chico" data-accion="original" data-que="fondo">↺ Volver al fondo original</button></div></section>
-    <section>${b.texto ? rejillaImagenes(b, 'verFondo') : '<p class="muted">Busca algo o toca una de las ideas de arriba.</p>'}</section>`;
+    <section>${b.texto ? rejillaImagenes(b, 'verFondo') : '<p class="muted">Busca algo o toca una de las ideas de arriba: verás cómo queda en tu pantalla de inicio y en la de bloqueo antes de ponerlo.</p>'}</section>`;
 }
 
 function iconos() {
@@ -347,7 +448,7 @@ function iconos() {
   const vista = (p) => { const k = claveDe(p, p.colores || c); return `<div class="muestra-iconos">${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<img data-icono="${esc(k)}#${i}" alt="">`).join('')}</div>`; };
   return `<section class="hero pequeno"><h1>Packs de iconos</h1><p>Para todas tus apps (las que no tienen dibujo usan su icono, teñido). ${t ? 'Con los colores de tu tema.' : ''}</p>
       <div class="botones"><button class="boton claro chico" data-accion="original" data-que="iconos">↺ Iconos originales</button>
-      <button class="boton claro chico" data-accion="usarInicio">${st.movil?.esInicio ? '✓ Usas la pantalla de inicio de ImaginArt' : '🏠 Usar la pantalla de inicio de ImaginArt'}</button></div></section>
+      ${botonInicio()}</div></section>
     <section><div class="rejilla-packs">${PACKS.map((p) => `<button class="pack" data-accion="verPack" data-id="${p.id}">${vista(p)}<b>${esc(p.nombre)}</b><small>${esc(p.desc)}</small></button>`).join('')}</div></section>
     <section><div class="titulo-seccion"><h2>Más colecciones</h2><span class="muted peq">${st.colecciones ? `${st.colecciones.length} de Iconify` : ''}</span></div>
       ${st.colecciones ? `<div class="lista-colecciones">${st.colecciones.filter((x) => !x.paleta && x.total > 150).slice(0, 80).map((x) => `<button class="coleccion" data-accion="verColeccion" data-p="${esc(x.prefijo)}">
@@ -373,11 +474,12 @@ function letras() {
       <div class="chips">${ALFABETOS.map(([v, n]) => `<button class="chip peq ${L.alfabeto === v ? 'on' : ''}" data-accion="alfabeto" data-v="${v}">${n}</button>`).join('')}</div>
       <input class="muestra-texto" data-muestra value="${esc(L.muestra)}" placeholder="Escribe para probar">
       <div class="botones"><button class="boton claro chico" data-accion="original" data-que="letra">↺ Letra original</button><button class="boton claro chico" data-accion="letrasSistema">Letra de todo el móvil</button></div></section>
-    <section>${!L.lista ? cargando('Cargando las letras…') : `<div class="lista-letras">${vistas.map((f) => `<button class="letra" data-accion="verLetra" data-id="${esc(f.id)}">
-      <span class="ejemplo" style="font-family:'${esc(f.familia)}'">${esc(L.muestra || f.familia)}</span><small>${esc(f.familia)} · ${esc({ 'sans-serif': 'Sin remates', serif: 'Con remates', handwriting: 'Manuscrita', display: 'Llamativa', monospace: 'Monoespaciada' }[f.categoria] || f.categoria)}</small>
-      ${actual?.id === f.id ? '<span class="chip peq on">En uso</span>' : ''}</button>`).join('')}</div>
-      ${lista.length > vistas.length ? `<button class="boton claro ancho" data-accion="masLetras">Ver más (${(lista.length - vistas.length).toLocaleString('es')})</button>` : ''}`}</section>`;
+    <section>${!L.lista ? cargando('Cargando las letras…') : `<div class="lista-letras">${vistas.map((f) => letraHtml(f, actual)).join('')}</div>
+      <div data-mas="letras">${lista.length > vistas.length ? `<button class="boton claro ancho" data-accion="masLetras">Ver más (${(lista.length - vistas.length).toLocaleString('es')})</button>` : ''}</div>`}</section>`;
 }
+const letraHtml = (f, actual) => `<button class="letra" data-accion="verLetra" data-id="${esc(f.id)}">
+      <span class="ejemplo" style="font-family:'${esc(f.familia)}'">${esc(st.letras.muestra || f.familia)}</span><small>${esc(f.familia)} · ${esc({ 'sans-serif': 'Sin remates', serif: 'Con remates', handwriting: 'Manuscrita', display: 'Llamativa', monospace: 'Monoespaciada' }[f.categoria] || f.categoria)}</small>
+      ${actual?.id === f.id ? '<span class="chip peq on">En uso</span>' : ''}</button>`;
 
 const TIPOS_SONIDO = [['llamada', '📞 Llamadas'], ['notificacion', '🔔 Notificaciones'], ['alarma', '⏰ Alarma']];
 function sonidos() {
@@ -386,14 +488,16 @@ function sonidos() {
       <div class="sonidos-actuales">${TIPOS_SONIDO.map(([k, n]) => `<div><b>${n}</b><span>${esc(act[k]?.nombre || '—')}</span></div>`).join('')}</div>
       ${act.permiso === false ? '<div class="nota">Para cambiar los tonos, Android pide un permiso una vez: se abre al poner el primero.</div>' : ''}
       ${buscador('sonidos', S.texto, 'Campanas, pájaros, motor Ferrari, 8 bit…')}
-      <div class="chips">${['campanas navidad', 'pájaros', 'piano', 'olas del mar', 'motor deportivo', '8 bit', 'gong', 'marimba', 'arpa', 'notificación suave'].map((q) => `<button class="chip" data-accion="buscarSonido" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+      <div class="chips">${['Navidad', 'Olas del mar', 'Piano', 'Arpa', 'Marimba', 'Pájaros', 'Lluvia', '8 bit', 'Guitarra', 'Gong', 'Espacio', 'Halloween'].map((q) => `<button class="chip" data-accion="buscarSonido" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
       <div class="botones"><button class="boton claro chico" data-accion="original" data-que="sonidos">↺ Sonidos originales</button></div></section>
-    <section>${S.cargando ? cargando('Buscando sonidos…') : S.lista.length ? `<div class="lista-sonidos">${S.lista.slice(0, 40).map((s, i) => `<div class="sonido">
-      <button class="play ${S.sonando === s.id ? 'on' : ''}" data-accion="escuchar" data-i="${i}">${S.sonando === s.id ? '❚❚' : '▶'}</button>
-      <div class="info"><b>${esc(s.titulo)}</b><small>${esc([s.duracion ? `${s.duracion} s` : '', s.autor, s.fuente.replace(/^Openverse · /, ''), s.licencia].filter(Boolean).join(' · '))}</small></div>
-      <div class="usar">${TIPOS_SONIDO.map(([k, n]) => `<button class="chip peq" data-accion="ponerSonido" data-i="${i}" data-tipo="${k}" title="${n}">${n.split(' ')[0]}</button>`).join('')}</div></div>`).join('')}</div>`
-      : S.texto ? '<p class="muted">No ha salido nada. Prueba con otras palabras.</p>' : ''}</section>`;
+    <section>${S.texto ? `<div class="titulo-seccion"><h2>«${esc(S.texto)}»</h2><button class="enlace" data-accion="bibliotecaSonidos">Ver la biblioteca</button></div>` : `<div class="titulo-seccion"><h2>🎵 Biblioteca</h2><div class="segmento">${[['', 'Todos'], ['llamada', 'Tonos'], ['notificacion', 'Avisos'], ['alarma', 'Alarmas']].map(([v, n]) => `<button class="${S.tipo === v ? 'on' : ''}" data-accion="tipoSonido" data-v="${v}">${n}</button>`).join('')}</div></div>`}
+      ${sonidosALaVista().length ? `<div class="lista-sonidos">${sonidosALaVista().map((s) => `<div class="sonido">
+      <button class="play ${S.sonando === s.id ? 'on' : ''}" data-accion="escuchar" data-id="${esc(s.id)}">${S.sonando === s.id ? '❚❚' : '▶'}</button>
+      <div class="info"><b>${esc(s.titulo)}</b><small>${esc([s.duracion ? `${Math.max(1, Math.round(s.duracion))} s` : '', s.autor === s.fuente ? '' : s.autor, s.fuente.replace(/^Openverse · /, ''), s.licencia].filter(Boolean).join(' · '))}</small></div>
+      <div class="usar">${TIPOS_SONIDO.map(([k, n]) => `<button class="chip peq" data-accion="ponerSonido" data-id="${esc(s.id)}" data-tipo="${k}" title="${n}">${n}</button>`).join('')}</div></div>`).join('')}</div>` : ''}
+      ${S.cargando ? cargando('Buscando más en internet…') : S.texto && !S.lista.length ? '<p class="muted">No ha salido nada con esas palabras. Mira la biblioteca o prueba con otra.</p>' : ''}</section>`;
 }
+const sonidosALaVista = () => { const S = st.sonidos; return S.texto ? S.lista.slice(0, 60) : S.propios.filter((s) => !S.tipo || s.tipo === S.tipo); };
 
 function pantallaEntrar() {
   return `<div class="entrar"><div class="caja"><img src="icono.png" alt=""><h1>${NOMBRE}</h1>
@@ -410,16 +514,22 @@ function pantallaEntrar() {
     </div></div></div>`;
 }
 
+const paginaHtml = () => `${cabecera()}<main class="pagina">${({ inicio, crear, fondos, iconos, letras, sonidos }[st.pestana] || inicio)()}</main>
+    <nav class="barra">${PESTANAS.map(([k, n]) => `<button class="${st.pestana === k ? 'on' : ''}" data-accion="pestana" data-p="${k}">${svgNav(k)}<span>${n}</span></button>`).join('')}</nav>`;
+let pintado = null; // lo último que se pintó: si no ha cambiado nada, no se toca la pantalla (volver a pintarla parpadea)
 function pintar() {
   const app = $('#app');
-  if (!nube.haySesion() && !st.sinCuenta) { app.innerHTML = pantallaEntrar(); return; }
-  const cuerpo = { inicio, crear, fondos, iconos, letras, sonidos }[st.pestana] || inicio;
+  if (!nube.haySesion() && !st.sinCuenta) { pintado = null; app.innerHTML = pantallaEntrar(); return; }
+  const html = paginaHtml();
+  if (html === pintado) return;
   const y = window.scrollY;
-  app.innerHTML = `${cabecera()}<main class="pagina">${cuerpo()}</main>
-    <nav class="barra">${PESTANAS.map(([k, n]) => `<button class="${st.pestana === k ? 'on' : ''}" data-accion="pestana" data-p="${k}">${svgNav(k)}<span>${n}</span></button>`).join('')}</nav>`;
+  pintado = html; app.innerHTML = html;
   window.scrollTo(0, y);
   pintarIconos(app);
 }
+
+/** Usar la pantalla de inicio de ImaginArt o, si ya se usa, volver a la que trae el móvil. */
+const botonInicio = () => (st.movil?.esInicio ? '<button class="boton chico" data-accion="volverInicio">↩ Volver al inicio de mi móvil</button>' : '<button class="boton claro chico" data-accion="usarInicio">🏠 Usar el inicio de ImaginArt</button>');
 
 // ---------- Hojas ----------
 const interruptor = (on, accion, extra = '') => `<button class="interruptor ${on ? 'on' : ''}" data-accion="${accion}" ${extra}></button>`;
@@ -428,23 +538,44 @@ const segmento = (accion, ops, valor, extra = '') => `<div class="segmento">${op
 const creditos = (f) => (f && f.fuente ? `<p class="creditos">Foto${f.autor ? ` de ${esc(f.autor)}` : ''} · ${esc(f.fuente)}${f.licencia ? ` · ${esc(f.licencia)}` : ''}${f.ancho ? ` · ${f.ancho} × ${f.alto}` : ''}
   ${f.enlace ? ` · <a href="#" data-accion="abrir" data-url="${esc(f.enlace)}">ver original</a>` : ''}</p>` : '');
 
+/** Los sonidos del tema: se oyen (▶), se cambian por otro (🔀) y se elige cuáles se ponen. */
+function sonidosDeLaHoja(t, p) {
+  const clave = palabrasDeSonido(t);
+  const html = SONIDOS_TEMA.map(([parte, tipo, nombre]) => {
+    const l = sonidosListos.get(clave)?.[tipo]; const s = l && (l.find((x) => x.id === t.sonidos?.[tipo]) || l[0]);
+    return `<div class="sonido"><button class="play ${s && st.sonidos.sonando === s.id ? 'on' : ''}" data-accion="oirTema" data-tipo="${tipo}" data-id="${esc(s?.id || '')}" ${s ? '' : 'disabled'} aria-label="Escuchar">${s && st.sonidos.sonando === s.id ? '❚❚' : '▶'}</button>
+      <div class="info"><b>${esc(s?.titulo || '…')}</b><small>${nombre}${s?.duracion ? ` · ${Math.max(1, Math.round(s.duracion))} s` : ''}</small></div>
+      <button class="chip peq" data-accion="otroSonido" data-tipo="${tipo}" ${s ? '' : 'disabled'}>🔀 Otro</button>${interruptor(p[parte], 'parte', `data-p="${parte}"`)}</div>`;
+  }).join('');
+  if (!sonidosListos.has(clave)) {
+    sonidosListos.set(clave, null);
+    Promise.all(SONIDOS_TEMA.map(([, tipo]) => sonidosPara(t, tipo).then((l) => [tipo, l])))
+      .then((x) => { sonidosListos.set(clave, Object.fromEntries(x)); pintarHoja(); }).catch(() => sonidosListos.delete(clave));
+  }
+  return `<div class="grupo"><h3>🎵 Sonidos</h3><p class="muted peq">Escúchalos antes de aplicar. Solo se cambian los que actives.</p><div class="lista-sonidos">${html}</div></div>`;
+}
+const sonidosListos = new Map();
+const ICONOS_EN = [['ambos', 'Escritorio y cajón'], ['escritorio', 'Solo escritorio'], ['cajon', 'Solo cajón']];
 function hojaTema(h) {
   const t = h.temas[h.i]; const p = h.partes; const m = st.movil || {};
   // Aún creando las 5 versiones (o no ha salido): el aviso, sin nada más
   if (!t) return `<div class="hoja-cab"><b>Creando tu tema</b><button class="cerrar" data-accion="cerrar">✕</button></div>${cargando(st.ocupado || 'Un momento…')}`;
   const yaGuardado = st.mis.some((x) => x.id === t.id);
   return `<div class="hoja-cab"><b>${esc(t.nombre)}</b><button class="cerrar" data-accion="cerrar">✕</button></div>
-    <div class="tema-vista">${movilEnPequeno(t, { grande: true })}</div>
+    <div class="tema-vista">${dosPantallas(movilEnPequeno(t, { grande: true, partes: p }), bloqueoEnPequeno(t.fondo, t.colores, p.fondo && p.donde !== 'inicio'))}</div>
     ${h.temas.length > 1 ? `<div class="variantes">${h.temas.map((x, i) => `<button class="${i === h.i ? 'on' : ''}" data-accion="variante" data-i="${i}"><span class="puntos">${[x.colores.primario, x.colores.secundario, x.colores.fondo].map((c) => `<i style="background:${c}"></i>`).join('')}</span>${esc(VARIANTES.find((v) => v[0] === x.variante)?.[1] || x.variante)}</button>`).join('')}</div>` : ''}
-    <p class="muted centro">${esc(t.descripcion || '')}${t.letra?.familia ? ` · Letra ${esc(t.letra.familia)}` : ''}</p>
+    <p class="muted centro peq">${esc(t.descripcion || '')}${m.esInicio ? '' : '. Los iconos y la letra se ven con la pantalla de inicio de ImaginArt.'}</p>
+    ${muestraDelTema(t)}
     <div class="grupo"><h3>Qué cambiar</h3>
       ${fila('Fondo de pantalla', '', `${interruptor(p.fondo, 'parte', 'data-p="fondo"')}`)}
       ${p.fondo && m.bloqueo !== false ? `<div class="sub">${segmento('donde', [['ambos', 'Inicio y bloqueo'], ['inicio', 'Solo inicio'], ['bloqueo', 'Solo bloqueo']], p.donde)}</div>` : ''}
       ${fila('Colores', m.materialYou ? 'Los del sistema salen del fondo nuevo' : 'De ImaginArt y su pantalla de inicio', interruptor(p.colores, 'parte', 'data-p="colores"'))}
       ${fila('Iconos', m.esInicio ? 'En la pantalla de inicio de ImaginArt' : 'Pantalla de inicio de ImaginArt o accesos directos', interruptor(p.iconos, 'parte', 'data-p="iconos"'))}
+      ${p.iconos ? `<div class="sub">${segmento('iconosEn', ICONOS_EN, st.ajustes.inicio.iconosEn)}</div>` : ''}
       ${fila('Letra', t.letra?.familia || '', interruptor(p.letra, 'parte', 'data-p="letra"'))}
-      ${t.sonido ? fila('Sonido de notificación', 'Uno que le va al tema', interruptor(p.sonido, 'parte', 'data-p="sonido"')) : ''}
     </div>
+    ${sonidosDeLaHoja(t, p)}
+    <p class="nota">🔒 Aplicar un tema no mueve ni quita nada: tus apps y tus widgets se quedan donde están.</p>
     ${st.ocupado ? `<div class="ocupado">${cargando(st.ocupado)}</div>` : `<div class="botones grandes">
       <button class="boton" data-accion="aplicar">Aplicar</button>
       <button class="boton claro" data-accion="guardarTema">${yaGuardado ? '✓ Guardado' : 'Guardar'}</button>
@@ -455,11 +586,14 @@ function hojaTema(h) {
     ${creditos(t.fondo)}${t.autorNombre ? `<p class="creditos">Compartido por ${esc(t.autorNombre)}${t.aplicado ? ` · aplicado ${t.aplicado} veces` : ''}</p>` : ''}`;
 }
 
+const iconosAhora = () => { const a = st.aplicado; return a?.partes?.iconos ? claveDe(a.tema.iconos, a.tema.colores) : claveDe(ICONOS_DE_SIEMPRE, BASE_OSCURO); };
 function hojaFondo(h) {
   const im = h.img; const f = { ...im, foco: h.foco, filtro: null };
   return `<div class="hoja-cab"><b>${esc(im.titulo || 'Fondo')}</b><button class="cerrar" data-accion="cerrar">✕</button></div>
-    <div class="tema-vista"><div class="movilito grande arrastrable" data-arrastrar style="aspect-ratio:${proporcion()}"><div class="fondo-movil" ${attrsFondo(f, BASE_OSCURO)}></div>
-      <div class="reloj">12:45<small>Arrastra para elegir qué se ve</small></div></div></div>
+    <div class="tema-vista">${dosPantallas(`<div class="movilito grande arrastrable" ${h.donde !== 'bloqueo' ? 'data-arrastrar' : ''} style="aspect-ratio:${proporcion()}">
+      ${h.donde !== 'bloqueo' || st.fondosPuestos.inicio ? `<div class="fondo-movil" ${attrsFondo(h.donde !== 'bloqueo' ? f : st.fondosPuestos.inicio, BASE_OSCURO, true)}></div>` : '<div class="fondo-movil se-queda"><span>Tu fondo de ahora</span></div>'}
+      <div class="reloj">${horaDe()}</div><div class="rejilla">${Array.from({ length: 8 }, (_, i) => `<span><img data-icono="${esc(iconosAhora())}#${i}" alt=""></span>`).join('')}</div></div>`, bloqueoEnPequeno(f, BASE_OSCURO, h.donde !== 'inicio', h.donde !== 'inicio'))}
+      <p class="muted centro peq">Arrastra la foto para elegir qué parte se ve</p></div>
     <div class="grupo">${(st.movil?.bloqueo !== false) ? segmento('dondeFondo', [['ambos', 'Inicio y bloqueo'], ['inicio', 'Solo inicio'], ['bloqueo', 'Solo bloqueo']], h.donde) : ''}</div>
     ${st.ocupado ? `<div class="ocupado">${cargando(st.ocupado)}</div>` : `<div class="botones grandes"><button class="boton" data-accion="ponerFondo">Poner de fondo</button>
       <button class="boton claro" data-accion="temaDeFondo">Crear 5 temas con esta foto</button></div>`}
@@ -469,23 +603,25 @@ function hojaFondo(h) {
 function hojaPack(h) {
   const t = st.aplicado?.tema; const colores = h.colores === 'pack' && h.pack.colores ? h.pack.colores : t?.colores || h.pack.colores || BASE_OSCURO;
   const pack = { ...h.pack, forma: h.forma || h.pack.forma, estilo: h.estilo || h.pack.estilo };
-  const k = claveDe(pack, colores);
+  const k = claveDe(pack, colores); const actual = { ...(t || { letra: null, fondo: null }), colores, iconos: pack, fondo: st.fondosPuestos.inicio || t?.fondo || null };
   return `<div class="hoja-cab"><b>${esc(h.pack.nombre)}</b><button class="cerrar" data-accion="cerrar">✕</button></div>
-    <div class="muestra-iconos grande" style="background:${colores.fondo}">${(st.apps || []).slice(0, 24).map((a, i) => `<span><img data-icono="${esc(k)}#${i}" alt=""><small style="color:${colores.texto}">${esc(a.nombre)}</small></span>`).join('')}</div>
+    <div class="tema-vista una">${movilEnPequeno(actual, { grande: true })}</div>
+    <div class="muestra-iconos grande" style="background:${colores.fondo}">${(st.apps || []).slice(0, 40).map((a, i) => `<span><img data-icono="${esc(k)}#${i}" alt=""><small style="color:${colores.texto}">${esc(a.nombre)}</small></span>`).join('')}</div>
     <div class="grupo"><h3>Forma</h3><div class="chips">${FORMAS.map(([v, n]) => `<button class="chip ${pack.forma === v ? 'on' : ''}" data-accion="formaPack" data-v="${v}">${n}</button>`).join('')}</div>
       <h3>Estilo</h3><div class="chips">${ESTILOS.map(([v, n]) => `<button class="chip ${pack.estilo === v ? 'on' : ''}" data-accion="estiloPack" data-v="${v}">${n}</button>`).join('')}</div>
-      ${h.pack.colores && t ? `<h3>Colores</h3>${segmento('coloresPack', [['tema', 'Los de mi tema'], ['pack', 'Los del pack']], h.colores || 'tema')}` : ''}</div>
+      ${h.pack.colores && t ? `<h3>Colores</h3>${segmento('coloresPack', [['tema', 'Los de mi tema'], ['pack', 'Los del pack']], h.colores || 'tema')}` : ''}
+      <h3>Dónde se ponen</h3>${segmento('iconosEn', ICONOS_EN, st.ajustes.inicio.iconosEn)}<p class="muted peq">Solo cambia el dibujo: no se mueve ni se quita ninguna app ni ningún widget.</p></div>
     ${st.ocupado ? `<div class="ocupado">${cargando(st.ocupado)}</div>` : `<div class="botones grandes"><button class="boton" data-accion="instalarPack">Instalar en todas mis apps</button></div>`}
     <p class="creditos">Iconos de Iconify (${esc(pack.coleccion)}) y logos de Simple Icons.</p>`;
 }
 
 function hojaIconosListos(h) {
   return `<div class="hoja-cab"><b>Iconos listos</b><button class="cerrar" data-accion="cerrar">✕</button></div>
-    <p>Android no deja a una app cambiar los iconos de otra pantalla de inicio. Tienes dos formas de verlos:</p>
-    <div class="opcion"><b>🏠 Pantalla de inicio de ImaginArt</b><p class="muted">Todas tus apps con los iconos, la letra y los colores del tema. Puedes volver a la de tu móvil cuando quieras.</p>
+    <p>Android no deja a una app cambiar los iconos de otra pantalla de inicio. Tienes dos formas de verlos, y ninguna toca tu pantalla de inicio de siempre: todo sigue en su sitio.</p>
+    <div class="opcion"><b>🏠 Pantalla de inicio de ImaginArt</b><p class="muted">Tiene su escritorio (con tus widgets), su cajón de aplicaciones y los iconos, la letra y los colores del tema. Al volver a la de tu móvil, la encuentras tal como la dejaste.</p>
       <button class="boton" data-accion="usarInicio">Usarla</button></div>
     <div class="opcion"><b>➕ Accesos directos</b><p class="muted">En tu pantalla de inicio de siempre, un acceso con el icono nuevo por cada app que elijas (Android pregunta por cada uno).</p>
-      <div class="elegir-apps">${(st.apps || []).slice(0, 40).map((a, i) => `<label><input type="checkbox" data-acceso="${i}" ${i < 8 ? 'checked' : ''}><span>${esc(a.nombre)}</span></label>`).join('')}</div>
+      <div class="elegir-apps">${(st.apps || []).slice(0, 40).map((a, i) => `<label><input type="checkbox" data-acceso="${i}" ><span>${esc(a.nombre)}</span></label>`).join('')}</div>
       <button class="boton claro" data-accion="crearAccesos">Crear accesos</button></div>
     <p class="muted peq">${esc(marcaDe(st.movil).iconos)}</p>`;
 }
@@ -495,6 +631,8 @@ function hojaLetra(h) {
   for (const p of f.pesos.slice(0, 6)) cargarLetra(f.id, f.familia, p);
   const b = marcaDe(st.movil);
   return `<div class="hoja-cab"><b>${esc(f.familia)}</b><button class="cerrar" data-accion="cerrar">✕</button></div>
+    <div class="tema-vista una">${movilEnPequeno({ ...(st.aplicado?.tema || {}), colores: st.aplicado?.tema?.colores || BASE_OSCURO, iconos: st.aplicado?.partes?.iconos ? st.aplicado.tema.iconos : ICONOS_DE_SIEMPRE, fondo: st.fondosPuestos.inicio || st.aplicado?.tema?.fondo || null, letra: { id: f.id, familia: f.familia } }, { grande: true })}</div>
+    ${seLeeBien(f.id, f.categoria) ? '' : '<p class="muted peq centro">Es una letra de adorno: se usa en el reloj; los nombres de las apps siguen con una que se lee bien.</p>'}
     <div class="letra-grande" style="font-family:'${esc(f.familia)}'">${f.pesos.slice(0, 6).map((p) => `<p style="font-weight:${p}">${esc(st.letras.muestra || 'ImaginArt 12:45')}</p>`).join('')}
       <p class="abc">ABCDEFGHIJKLMNÑOPQRSTUVWXYZ<br>abcdefghijklmnñopqrstuvwxyz<br>0123456789 ¿?¡!@€&</p></div>
     ${st.ocupado ? `<div class="ocupado">${cargando(st.ocupado)}</div>` : `<div class="botones grandes"><button class="boton" data-accion="usarLetra">Usar en ImaginArt y su pantalla de inicio</button>
@@ -536,11 +674,13 @@ function hojaAjustes() {
       <div class="botones">${st.ocupado === 'copia' ? cargando('Haciendo la copia…') : '<button class="boton chico" data-accion="hacerCopia">Hacer copia ahora</button><button class="boton claro chico" data-accion="restaurarCopia">Recuperar de la copia</button>'}</div>`)}
     ${grupo('apariencia', 'Apariencia de la app', `${fila('Modo', '', segmento('apariencia', [['sistema', 'Sistema'], ['claro', 'Claro'], ['oscuro', 'Oscuro']], a.apariencia))}
       ${fila('Con los colores de mi tema', 'La app se pone del color del tema que apliques', interruptor(a.coloresDelTema, 'alternar', 'data-k="coloresDelTema"'))}`)}
-    ${grupo('inicio', '🏠 Pantalla de inicio de ImaginArt', `<p class="muted peq">Con ella, los iconos, la letra y los colores del tema se ven en todo el móvil, sea de la marca que sea.</p>
-      ${fila(m.esInicio ? '✓ La estás usando' : 'No la estás usando', '', `<button class="boton chico" data-accion="usarInicio">${m.esInicio ? 'Cambiar' : 'Usarla'}</button>`)}
+    ${grupo('inicio', '🏠 Pantalla de inicio de ImaginArt', `<p class="muted peq">Mantén pulsado el escritorio para añadir apps o widgets, y una app para moverla o quitarla. Nada se mueve solo. Con ella, los iconos, la letra y los colores del tema se ven en todo el móvil, sea de la marca que sea.</p>
+      ${fila(m.esInicio ? '✓ La estás usando' : 'No la estás usando', '', botonInicio())}
+      ${fila('Iconos del tema en', '', '')}<div class="sub">${segmento('iconosEn', ICONOS_EN, a.inicio.iconosEn)}</div>
+      ${fila('Reloj grande', 'Arriba del escritorio', interruptor(a.inicio.reloj, 'alternarInicio', 'data-k="reloj"'))}
       ${fila('Columnas', '', segmento('columnas', [[4, '4'], [5, '5'], [6, '6']], a.inicio.columnas))}
       ${fila('Nombres de las apps', '', interruptor(a.inicio.nombres, 'alternarInicio', 'data-k="nombres"'))}
-      ${fila('Barra de abajo', 'Las 4 apps que más usas', interruptor(a.inicio.dock, 'alternarInicio', 'data-k="dock"'))}
+      ${fila('Barra de abajo', 'Las apps que pongas tú', interruptor(a.inicio.dock, 'alternarInicio', 'data-k="dock"'))}
       ${fila('Tamaño de los iconos', '', segmento('tamano', [[0.85, 'Pequeño'], [1, 'Normal'], [1.2, 'Grande']], a.inicio.tamano))}`)}
     ${grupo('auto', '✨ Creación automática', `${fila('Crear temas sola', 'Una vez al día: próximos eventos y lo que te gusta', interruptor(a.autoCrear, 'alternar', 'data-k="autoCrear"'))}
       ${fila('Compartirlos en la galería', 'Para que los demás también puedan usarlos', interruptor(a.compartirAuto, 'alternar', 'data-k="compartirAuto"'))}
@@ -549,6 +689,8 @@ function hojaAjustes() {
     ${grupo('paginas', '🌐 Páginas de donde saca el contenido', st.paginas ? `<p class="muted peq">${st.paginas.length} páginas, de todo el mundo. La lista crece sola.</p>
       <div class="lista-paginas">${st.paginas.map((p) => `<div class="pagina-fuente">${p.fija && p.tipo === 'imagenes' ? interruptor(!a.fuentes || a.fuentes.includes(p.id), 'fuente', `data-id="${p.id}"`) : '<span class="punto"></span>'}
         <div><b>${esc(p.nombre)}</b><small>${esc(p.que)}${p.idiomas ? ` · ${esc(p.idiomas)}` : ''}</small></div>${p.web ? `<button class="enlace" data-accion="abrir" data-url="${esc(p.web)}">Web</button>` : ''}</div>`).join('')}</div>` : '<button class="boton claro chico" data-accion="verPaginas">Ver la lista</button>')}
+    ${grupo('creditos', '🎵 Créditos', `<p class="muted peq">Sonidos: composiciones de ImaginArt con muestras de instrumentos de tonejs-instruments (CC BY 3.0) y sonidos de Android (AOSP, Apache 2.0).
+      Iconos: Phosphor, Material Design Icons, Tabler, Remix, Lucide, Fluent, Solar (480 Design, CC BY 4.0) y Simple Icons, a través de Iconify. Los logos son de sus marcas. Cada foto lleva su autor y su licencia al abrirla.</p>`)}
     ${grupo('movil', `📱 Tu móvil: ${esc(m.marca || '')} ${esc(m.modelo || '')}`, `<p class="muted peq">${esc(b.capa)} · Android ${esc(m.android || '?')} · pantalla ${m.ancho} × ${m.alto}</p>
       <div class="lista-cambios">${queSeCambia(m).map((x) => `<div><span>${x.solo ? '✅' : '👉'}</span><div><b>${esc(x.que)}</b><small>${esc(x.como)}</small></div></div>`).join('')}</div>
       ${m.tiendaTemas ? `<button class="boton claro chico" data-accion="temasMarca">Abrir ${esc(b.temas)}</button>` : ''}`)}
@@ -570,23 +712,25 @@ function pintarHoja() {
   }
   panel.scrollTop = y;
   pintarIconos(panel);
+  if (!st.apps && ['tema', 'fondo', 'pack', 'letra', 'editor'].includes(h.tipo)) misApps().then((l) => { if (l.length && st.hoja === h) pintarHoja(); });
   if (h.tipo === 'fondo') prepararArrastre(panel);
 }
 function abrirHoja(h) { st.hoja = h; st.ocupado = ''; const p = document.querySelector('#hoja .panel'); if (p) p.scrollTop = 0; pintarHoja(); }
-function cerrarHoja() { st.hoja = null; pintarHoja(); }
+function cerrarHoja() { callar(); st.hoja = null; pintarHoja(); }
 
 /** En la hoja de un fondo: arrastrar la imagen para elegir qué parte se ve en la pantalla. */
 function prepararArrastre(panel) {
-  const e = panel.querySelector('[data-arrastrar]'); if (!e) return;
-  let ini = null;
-  e.addEventListener('pointerdown', (ev) => { ini = { x: ev.clientX, y: ev.clientY, f: { ...st.hoja.foco } }; e.setPointerCapture(ev.pointerId); });
-  e.addEventListener('pointermove', (ev) => {
-    if (!ini) return;
-    const r = e.getBoundingClientRect();
-    st.hoja.foco = { x: Math.min(1, Math.max(0, ini.f.x - (ev.clientX - ini.x) / r.width)), y: Math.min(1, Math.max(0, ini.f.y - (ev.clientY - ini.y) / r.height)) };
-    e.querySelector('.fondo-movil').style.backgroundPosition = `${st.hoja.foco.x * 100}% ${st.hoja.foco.y * 100}%`;
-  });
-  e.addEventListener('pointerup', () => { ini = null; });
+  for (const e of panel.querySelectorAll('[data-arrastrar]')) {
+    let ini = null;
+    e.addEventListener('pointerdown', (ev) => { ini = { x: ev.clientX, y: ev.clientY, f: { ...st.hoja.foco } }; e.setPointerCapture(ev.pointerId); });
+    e.addEventListener('pointermove', (ev) => {
+      if (!ini) return;
+      const r = e.getBoundingClientRect();
+      st.hoja.foco = { x: Math.min(1, Math.max(0, ini.f.x - (ev.clientX - ini.x) / r.width)), y: Math.min(1, Math.max(0, ini.f.y - (ev.clientY - ini.y) / r.height)) };
+      panel.querySelectorAll('[data-arrastrar] .fondo-movil').forEach((x) => { x.style.backgroundPosition = `${st.hoja.foco.x * 100}% ${st.hoja.foco.y * 100}%`; });
+    });
+    e.addEventListener('pointerup', () => { ini = null; }); e.addEventListener('pointercancel', () => { ini = null; });
+  }
 }
 
 // ---------- Flujos ----------
@@ -594,6 +738,7 @@ function irA(p) { st.pestana = p; guardarLocal('pestana', p); window.scrollTo(0,
 function cargarPestana() {
   if (st.pestana === 'letras' && !st.letras.lista) todasLetras().then((l) => { st.letras.lista = l; pintar(); }).catch((e) => { st.letras.lista = []; toast(`No se pudieron cargar las letras: ${e.message}`); pintar(); });
   if (st.pestana === 'iconos') misApps().then(() => pintarIconos());
+  if (st.pestana === 'sonidos' && !st.sonidos.propios.length) sonidosIncluidos().then((l) => { st.sonidos.propios = l; pintar(); });
   if (st.pestana === 'sonidos') nativo.sonidos().then((s) => { st.sonidos.actuales = s; pintar(); }).catch(() => {});
   if (st.pestana === 'inicio' && !st.galeriaCargada && nube.haySesion()) cargarGaleria();
   if (!nube.haySesion()) st.galeria = st.galeria || [];
@@ -603,20 +748,43 @@ async function cargarGaleria() {
   try { st.galeria = await galeria.listar({ orden: st.galeriaOrden }); st.estilos = galeria.estilosDe(st.galeria); } catch (e) { st.galeria = []; if (!/permiso/i.test(e.message)) toast(`Galería: ${e.message}`); }
   if (st.pestana === 'inicio') pintar();
 }
-async function buscar(para, texto, { evento = null, mas = false } = {}) {
+async function buscar(para, texto, { evento = null } = {}) {
   const b = para === 'fondos' ? st.fondos : st.busqueda;
-  if (!mas) { b.texto = texto; b.imagenes = []; b.pagina = 1; b.evento = evento; } else b.pagina++;
-  b.cargando = true;
-  if (para === 'crear' && st.pestana !== 'crear') { st.pestana = 'crear'; guardarLocal('pestana', 'crear'); window.scrollTo(0, 0); }
-  pintar();
+  const vez = (b.vez || 0) + 1;
+  Object.assign(b, { vez, texto, imagenes: [], pagina: 1, evento: evento || eventoDe(texto)?.id || null, cargando: true, fin: false });
+  if (st.pestana !== para) { st.pestana = para; guardarLocal('pestana', para); }
+  window.scrollTo(0, 0); pintar();
   ManagerStats.evento('buscar', { p: para });
   try {
-    const r = await ideasDe(b.texto, { pantalla: pantalla(), fuentes: st.ajustes.fuentes, pagina: b.pagina });
-    const vistos = new Set(b.imagenes.map((i) => i.id));
-    b.imagenes = [...b.imagenes, ...r.imagenes.filter((i) => !vistos.has(i.id))]; b.traduccion = r.traduccion; b.fallos = r.fallos;
+    const r = await ideasDe(b.texto, { pantalla: pantalla(), fuentes: st.ajustes.fuentes });
+    if (b.vez !== vez) return; // ya se está buscando otra cosa
+    b.imagenes = r.imagenes; b.traduccion = r.traduccion; b.fallos = r.fallos;
     if (r.fallos === r.total) toast('No se ha podido conectar con las páginas de fotos');
-  } catch (e) { toast(`No se pudo buscar: ${e.message}`); }
-  b.cargando = false; pintar();
+  } catch (e) { if (b.vez !== vez) return; toast(`No se pudo buscar: ${e.message}`); }
+  b.cargando = false; if (st.pestana === para) pintar();
+}
+/** «Ver más»: las fotos nuevas se añaden debajo; lo que ya se ve no se vuelve a pintar (así no parpadea). */
+async function masFotos(para) {
+  const b = para === 'fondos' ? st.fondos : st.busqueda; const { vez } = b;
+  if (b.cargando || b.fin) return;
+  const boton = () => { const m = $(`[data-mas="${para}"]`); if (m) m.innerHTML = botonMas(b, para); };
+  b.cargando = true; boton();
+  const antes = b.imagenes.length;
+  try {
+    for (let i = 0; i < 3 && b.imagenes.length - antes < 6; i++) {
+      const r = await buscarImagenes(b.texto, { pantalla: pantalla(), fuentes: st.ajustes.fuentes, pagina: b.pagina + 1 });
+      if (b.vez !== vez) return;
+      if (r.total && r.fallos === r.total) throw new Error('sin conexión con las páginas de fotos');
+      b.pagina++;
+      const vistos = new Set(b.imagenes.flatMap((x) => [x.id, x.url]));
+      b.imagenes = [...b.imagenes, ...r.imagenes.filter((x) => !vistos.has(x.id) && !vistos.has(x.url))];
+    }
+    b.fin = b.imagenes.length === antes;
+  } catch (e) { if (b.vez !== vez) return; toast(`No se pudo buscar más: ${e.message}`); }
+  b.cargando = false;
+  const rejilla = $(`[data-rejilla="${para}"]`); if (!rejilla) return;
+  rejilla.insertAdjacentHTML('beforeend', b.imagenes.slice(antes).map((im, i) => fotoHtml(im, antes + i, para === 'fondos' ? 'verFondo' : 'temaDeFoto')).join(''));
+  boton(); pintado = paginaHtml();
 }
 async function abrirTemaDeImagen(img, { texto = '', evento = null } = {}) {
   abrirHoja({ tipo: 'tema', temas: [], i: 0, partes: partesBase() }); st.ocupado = 'Sacando los colores de la foto y creando 5 versiones…'; pintarHoja();
@@ -629,7 +797,7 @@ async function abrirTemaDeImagen(img, { texto = '', evento = null } = {}) {
   } catch (e) { st.ocupado = ''; cerrarHoja(); toast(`No se pudo crear el tema: ${e.message}`); }
   pintarHoja();
 }
-const partesBase = () => ({ fondo: true, colores: true, iconos: true, letra: true, sonido: false, donde: 'ambos', ...leerLocal('partes', {}) });
+const partesBase = () => ({ fondo: true, colores: true, iconos: true, letra: true, sonido: false, tono: false, despertador: false, donde: 'ambos', ...leerLocal('partes', {}) });
 async function desdeFoto() {
   try {
     const f = await nativo.elegirFoto();
@@ -640,9 +808,10 @@ async function crearMas(forzar = true) {
   if (st.creandoSola) return;
   st.creandoSola = true; if (st.pestana === 'inicio') pintar();
   try {
-    const r = await crearSola({ pantalla: pantalla(), fuentes: st.ajustes.fuentes, estilos: st.estilos, forzar });
+    const r = await crearSola({ pantalla: pantalla(), fuentes: st.ajustes.fuentes, estilos: st.estilos, forzar,
+      alCrear: (g) => { st.auto = [g, ...st.auto].slice(0, 12); guardarLocal('autoTemas', st.auto); if (st.pestana === 'inicio') pintar(); } });
+    if (forzar && r && !r.length) toast('No se han podido descargar fotos ahora. Prueba en un rato.');
     if (r?.length) {
-      st.auto = [...r, ...st.auto].slice(0, 12); guardarLocal('autoTemas', st.auto);
       ManagerStats.evento('auto_creado', { n: r.length });
       // Los que crea ImaginArt sola van también a la galería de todos (la versión fiel de cada uno)
       if (st.ajustes.compartirAuto && nube.haySesion()) for (const g of r) galeria.publicar(g.temas[0], { creadoPor: 'imaginart' }).catch(() => {});
@@ -692,7 +861,20 @@ async function usarLetra(f) {
   st.ocupado = ''; pintarHoja(); pintar();
 }
 const audio = new Audio();
-audio.addEventListener('ended', () => { st.sonidos.sonando = ''; pintar(); });
+const marcarSonando = (id) => { st.sonidos.sonando = id; document.querySelectorAll('.play[data-id]').forEach((e) => { const on = e.dataset.id === id; e.classList.toggle('on', on); e.textContent = on ? '❚❚' : '▶'; }); if (st.pestana === 'sonidos') pintado = paginaHtml(); };
+audio.addEventListener('ended', () => marcarSonando(''));
+let urlAudio = '';
+const callar = () => { if (st.sonidos.sonando) { audio.pause(); marcarSonando(''); } };
+async function escuchar(s) {
+  if (st.sonidos.sonando === s.id) { audio.pause(); marcarSonando(''); return; }
+  audio.pause(); marcarSonando(s.id);
+  try {
+    let src = s.url;
+    // Los de la app se leen enteros: servidos desde la APK, el reproductor no puede ir pidiéndolos a trozos
+    if (s.incluido) { const b = await (await fetch(s.url)).blob(); if (st.sonidos.sonando !== s.id) return; if (urlAudio) URL.revokeObjectURL(urlAudio); src = urlAudio = URL.createObjectURL(b); }
+    audio.src = src; await audio.play();
+  } catch (e) { if (e.name === 'AbortError') return; if (st.sonidos.sonando === s.id) marcarSonando(''); toast('No se puede reproducir'); }
+}
 
 // ---------- Actualizar la app ----------
 async function buscarActualizacion(silencioso) {
@@ -728,9 +910,11 @@ document.addEventListener('click', async (ev) => {
     case 'actualizar': if (st.nueva) { ManagerStats.evento('actualizar', { a: st.nueva.tag }); nativo.actualizar(st.nueva.url, st.nueva.tag); toast('Descargando la actualización…'); } break;
     case 'buscarVersion': buscarActualizacion(false); break;
     case 'buscarTema': buscar('crear', el.dataset.q, { evento: el.dataset.evento || null }); break;
-    case 'buscarFondo': if (st.pestana !== 'fondos') { st.pestana = 'fondos'; guardarLocal('pestana', 'fondos'); } buscar('fondos', el.dataset.q); break;
+    case 'buscarFondo': buscar('fondos', el.dataset.q); break;
     case 'buscarSonido': buscarSonido(el.dataset.q); break;
-    case 'masFotos': buscar(el.dataset.para, null, { mas: true }); break;
+    case 'masFotos': masFotos(el.dataset.para); break;
+    case 'otrasIdeas': { st.semilla = String(Math.random()); const x = $('#inspiracion'); if (x) x.outerHTML = inspiracion(); break; }
+    case 'iconosEn': cambiarAjuste('inicio', { ...st.ajustes.inicio, iconosEn: el.dataset.v }); pintarHoja(); break;
     case 'enfocarBuscar': $('.buscador input')?.focus(); break;
     case 'desdeFoto': desdeFoto(); break;
     case 'personalizado': temaPersonalizado(null); break;
@@ -738,7 +922,7 @@ document.addEventListener('click', async (ev) => {
     case 'verTema': { const t = TEMAS.get(el.dataset.id) || st.mis.find((x) => x.id === el.dataset.id) || (st.aplicado?.tema?.id === el.dataset.id ? st.aplicado.tema : null);
       if (!t) break; const grupo = st.auto.find((g) => g.temas.some((x) => x.id === t.id))?.temas;
       abrirHoja({ tipo: 'tema', temas: grupo || [t], i: grupo ? grupo.findIndex((x) => x.id === t.id) : 0, partes: partesBase() }); aprender('ver', { tema: t }); break; }
-    case 'variante': h.i = Number(el.dataset.i); pintarHoja(); break;
+    case 'variante': callar(); h.i = Number(el.dataset.i); pintarHoja(); break;
     case 'parte': h.partes[el.dataset.p] = !h.partes[el.dataset.p]; guardarLocal('partes', h.partes); pintarHoja(); break;
     case 'donde': h.partes.donde = el.dataset.v; guardarLocal('partes', h.partes); pintarHoja(); break;
     case 'aplicar': aplicar(h.temas[h.i], h.partes); break;
@@ -762,7 +946,7 @@ document.addEventListener('click', async (ev) => {
     case 'ponerFondo': {
       st.ocupado = 'Poniendo el fondo a la medida de tu pantalla…'; pintarHoja();
       try { if (!leerLocal('fondoOriginal', false)) { const r = await nativo.guardarFondoOriginal(); guardarLocal('fondoOriginal', !!r?.ok || 'fabrica'); }
-        await nativo.ponerFondo({ url: urlPara(h.img, pantalla().ancho, pantalla().alto), donde: h.donde, foco: h.foco }); ManagerStats.evento('fondo_puesto', { f: h.img.fuente }); toast('¡Fondo puesto!'); }
+        await ponerFondoSeguro({ ...h.img, foco: h.foco }, { donde: h.donde }); ManagerStats.evento('fondo_puesto', { f: h.img.fuente }); toast('¡Fondo puesto!'); }
       catch (e) { toast(`No se pudo: ${e.message}`); }
       st.ocupado = ''; pintarHoja(); break; }
     case 'temaDeFondo': { const img = { ...h.img, foco: h.foco }; abrirTemaDeImagen(img, { texto: st.fondos.texto }); break; }
@@ -775,18 +959,27 @@ document.addEventListener('click', async (ev) => {
     case 'coloresPack': h.colores = el.dataset.v; pintarHoja(); break;
     case 'instalarPack': instalarPack(h); break;
     case 'crearAccesos': crearAccesosDirectos(); break;
+    case 'volverInicio': nativo.volverInicio().then(() => toast('Ya tienes la pantalla de inicio de tu móvil. Si Android pregunta, elige la suya.', 5000)).catch(() => nativo.elegirInicio()); break;
     case 'usarInicio': nativo.elegirInicio(); toast('Elige «ImaginArt» como pantalla de inicio (y «Siempre»)', 5000); break;
     case 'temasMarca': nativo.abrirTemasMarca(); break;
     case 'catLetra': st.letras.cat = el.dataset.v; st.letras.pagina = 1; pintar(); break;
     case 'alfabeto': st.letras.alfabeto = el.dataset.v; st.letras.pagina = 1; pintar(); break;
-    case 'masLetras': st.letras.pagina++; pintar(); break;
+    case 'masLetras': {
+      // Las nuevas, debajo: sin volver a pintar las que ya se ven
+      const nuevo = document.createElement('div'); const antes = document.querySelectorAll('.lista-letras .letra').length; st.letras.pagina++;
+      pintado = paginaHtml(); nuevo.innerHTML = pintado;
+      $('.lista-letras').append(...[...nuevo.querySelectorAll('.lista-letras .letra')].slice(antes)); $('[data-mas="letras"]').replaceWith(nuevo.querySelector('[data-mas="letras"]')); break; }
     case 'verLetra': abrirHoja({ tipo: 'letra', letra: st.letras.lista.find((f) => f.id === el.dataset.id) }); break;
     case 'usarLetra': usarLetra(h.letra); break;
     case 'letrasSistema': { const r = await nativo.abrirLetrasSistema().catch(() => null); if (!r?.ok) toast(marcaDe(st.movil).letras, 6000); break; }
-    case 'escuchar': { const s = st.sonidos.lista[Number(el.dataset.i)];
-      if (st.sonidos.sonando === s.id) { audio.pause(); st.sonidos.sonando = ''; } else { audio.src = s.url; audio.play().catch(() => toast('No se puede reproducir')); st.sonidos.sonando = s.id; }
-      pintar(); break; }
-    case 'ponerSonido': { const s = st.sonidos.lista[Number(el.dataset.i)]; const tipo = el.dataset.tipo;
+    case 'escuchar': { const s = sonidosALaVista().find((x) => x.id === el.dataset.id); if (s) escuchar(s); break; }
+    case 'oirTema': { const s = await sonidoDelTema(h.temas[h.i], el.dataset.tipo); if (s) escuchar(s); break; }
+    case 'otroSonido': {
+      const t = h.temas[h.i]; const { tipo } = el.dataset; const l = await sonidosPara(t, tipo); const ya = await sonidoDelTema(t, tipo);
+      const s = l[(l.indexOf(ya) + 1) % l.length]; t.sonidos = { ...t.sonidos, [tipo]: s.id }; pintarHoja(); escuchar(s); break; }
+    case 'tipoSonido': st.sonidos.tipo = el.dataset.v; pintar(); break;
+    case 'bibliotecaSonidos': st.sonidos.texto = ''; st.sonidos.lista = []; pintar(); break;
+    case 'ponerSonido': { const s = sonidosALaVista().find((x) => x.id === el.dataset.id); if (!s) break; const tipo = el.dataset.tipo;
       toast('Poniendo el sonido…');
       try { const r = await nativo.ponerSonido(s.url, tipo, s.titulo);
         if (r?.permiso === false) toast('Da permiso a ImaginArt para «Modificar ajustes del sistema» y vuelve a pulsar', 6000);
@@ -841,9 +1034,11 @@ document.addEventListener('input', (ev) => {
   if (e.matches('[data-campo]') && st.hoja?.tipo === 'editor') { if (e.dataset.campo === 'nombre') st.hoja.tema.nombre = e.value; if (e.dataset.campo === 'sonido') st.hoja.tema.sonido = e.value ? { busca: e.value } : null; }
 });
 async function buscarSonido(q) {
-  st.sonidos.texto = q; st.sonidos.cargando = true; st.sonidos.lista = []; pintar();
-  try { st.sonidos.lista = await buscarSonidos(q); } catch (e) { toast(`No se pudo buscar: ${e.message}`); }
-  st.sonidos.cargando = false; pintar();
+  const S = st.sonidos; const vez = S.vez = (S.vez || 0) + 1;
+  S.texto = q; S.cargando = true; S.lista = await buscarSonidos(q, { soloIncluidos: true }); pintar();
+  try { const l = await buscarSonidos(q); if (S.vez !== vez) return; S.lista = l; } catch (e) { toast(`No se pudo buscar: ${e.message}`); }
+  if (S.vez !== vez) return;
+  S.cargando = false; if (st.pestana === 'sonidos') pintar();
 }
 
 // ---------- Entrar ----------

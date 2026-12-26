@@ -162,7 +162,7 @@ class MainActivity : ComponentActivity() {
     private fun abrirFuera(url: String) = runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
     /** Hace algo en segundo plano y responde a la página con lo que dé (o con el error). */
     private fun tarea(id: String, f: suspend () -> JSONObject) = lifecycleScope.launch {
-        responder(id, try { f() } catch (e: Exception) { JSONObject().put("error", e.message ?: e.javaClass.simpleName) })
+        responder(id, try { f() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { JSONObject().put("error", e.message ?: e.javaClass.simpleName) })
     }
 
     /** Lo que la página pide: window.ManagerApp.llamar(JSON). */
@@ -222,6 +222,7 @@ class MainActivity : ComponentActivity() {
                 "quitarIconos" -> tarea(id) { Iconos.quitar(this@MainActivity) }
                 "crearAccesos" -> tarea(id) { Iconos.accesos(this@MainActivity, m.optJSONArray("lista") ?: JSONArray()) }
                 "ajustesInicio" -> Inicio.guardarAjustes(this@MainActivity, m.optString("ajustes"))
+                "volverInicio" -> tarea(id) { withContext(Dispatchers.Main) { Movil.volverInicio(this@MainActivity) }; JSONObject().put("ok", true) }
                 "elegirInicio" -> runOnUiThread { Movil.elegirInicio(this@MainActivity) }
                 // Letras
                 "instalarLetra" -> tarea(id) { Letras.instalar(this@MainActivity, m.optString("familia"), m.optString("url")) }
@@ -271,6 +272,9 @@ class MainActivity : ComponentActivity() {
 object Red {
     private const val LOCAL = "https://appassets.androidplatform.net/local/"
 
+    /** Lo que va dentro de la app (los sonidos de web/sonidos). */
+    private const val DE_LA_APP = "https://appassets.androidplatform.net/assets/"
+
     fun esLocal(url: String) = url.startsWith(LOCAL) || url.startsWith("local/")
 
     fun archivoLocal(c: android.content.Context, url: String): File =
@@ -281,6 +285,7 @@ object Red {
     /** Los bytes de una dirección, con un máximo (para no llenar la memoria con un archivo enorme). */
     fun bytes(c: android.content.Context, url: String, maximo: Long = 80L * 1024 * 1024): ByteArray {
         if (esLocal(url)) return archivoLocal(c, url).readBytes()
+        if (url.startsWith(DE_LA_APP)) return c.assets.open(Uri.decode(url.removePrefix(DE_LA_APP).substringBefore('?'))).use { it.readBytes() }
         var u = URL(url)
         repeat(6) {
             val con = u.openConnection() as HttpURLConnection

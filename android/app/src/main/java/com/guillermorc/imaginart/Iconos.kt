@@ -6,6 +6,10 @@ import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.Drawable
+import android.os.Build
 import android.util.Base64
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
@@ -43,11 +47,25 @@ object Iconos {
         val res = JSONArray()
         lanzables(c).sortedBy { it.loadLabel(pm).toString().lowercase() }.forEach { r ->
             val i = r.activityInfo.applicationInfo
-            val b = runCatching { aBitmap(r.loadIcon(pm), 128) }.getOrNull()
+            // Los iconos adaptables se mandan enteros (sin la forma del móvil): la página les pone la del pack. Y, desde
+            // Android 13, también su dibujo de un solo color, si la app lo trae
+            val d = runCatching { r.loadIcon(pm) }.getOrNull()
+            val adaptable = d as? AdaptiveIconDrawable
+            val b = runCatching { if (adaptable != null) capas(listOf(adaptable.background, adaptable.foreground), 128) else d?.let { aBitmap(it, 128) } }.getOrNull()
+            val mono = if (Build.VERSION.SDK_INT >= 33) runCatching { adaptable?.monochrome?.let { capas(listOf(it.mutate().apply { setTint(Color.WHITE) }), 128) } }.getOrNull() else null
             res.put(JSONObject().put("paquete", r.activityInfo.packageName).put("nombre", r.loadLabel(pm).toString()).put("categoria", categoria(i))
-                .put("icono", b?.let { "data:image/png;base64," + Base64.encodeToString(ByteArrayOutputStream().also { s -> it.compress(Bitmap.CompressFormat.PNG, 100, s) }.toByteArray(), Base64.NO_WRAP) } ?: ""))
+                .put("icono", b?.let { aDataUrl(it) } ?: "").put("lleno", adaptable != null).put("mono", mono?.let { aDataUrl(it) } ?: ""))
         }
         res
+    }
+
+    private fun aDataUrl(b: Bitmap) = "data:image/png;base64," + Base64.encodeToString(ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray(), Base64.NO_WRAP)
+
+    /** Las capas de un icono adaptable: miden 108 y se ven las 72 del centro, así que sobresalen un cuarto por cada lado. */
+    private fun capas(l: List<Drawable?>, t: Int): Bitmap {
+        val b = Bitmap.createBitmap(t, t, Bitmap.Config.ARGB_8888); val c = Canvas(b); val m = t / 4
+        l.filterNotNull().forEach { it.setBounds(-m, -m, t + m, t + m); it.draw(c) }
+        return b
     }
 
     fun aBitmap(d: android.graphics.drawable.Drawable, t: Int): Bitmap {

@@ -1,4 +1,4 @@
-// Eventos de todo el mundo y temas de inspiración. Con ellos ImaginArt crea temas sola (los de los próximos eventos
+// Eventos de todo el mundo (las ideas para inspirarse están en ideas.js). Con ellos ImaginArt crea temas sola (los de los próximos eventos
 // salen antes de que lleguen) y sugiere qué buscar. Cada uno: qué buscar (en inglés, para todas las páginas), su color,
 // la letra y los iconos que le van, y un sonido.
 
@@ -77,20 +77,6 @@ export function proximos(dias = 45, hoy = new Date()) {
   return EVENTOS.map((e) => ({ ...e, ...cuando(e, hoy) })).filter((e) => e.inicio && e.dentro <= dias).sort((a, b) => a.dentro - b.dentro);
 }
 
-// Temas para inspirarse (lo que más se busca). [id, nombre, emoji, ideas (lo que se busca), color, letra, iconos]
-export const INSPIRACION = [
-  ['coches', 'Coches', '🏎️', ['Ferrari 812 Superfast', 'Lamborghini Revuelto', 'Porsche 911 GT3', 'Bugatti Chiron', 'Ford Mustang', 'McLaren 750S', 'Aston Martin DB12', 'Tesla Model S', 'Mercedes AMG GT', 'BMW M4'], '#D50000', 'orbitron', 'tabler'],
-  ['animales', 'Animales', '🦅', ['águila real', 'león', 'lobo', 'tigre de Bengala', 'búho real', 'zorro rojo', 'orca', 'caballo salvaje', 'pantera', 'colibrí'], '#8D6E63', 'merriweather', 'ph'],
-  ['naturaleza', 'Naturaleza', '🏔️', ['aurora boreal', 'Dolomitas', 'cascada', 'bosque de niebla', 'Islandia', 'lavanda Provenza', 'desierto del Sáhara', 'fiordos de Noruega', 'arrecife de coral', 'volcán'], '#2E7D32', 'nunito', 'ph'],
-  ['espacio', 'Espacio', '🪐', ['nebulosa', 'Saturno', 'galaxia Andrómeda', 'Tierra desde el espacio', 'Marte', 'telescopio James Webb', 'luna llena', 'agujero negro', 'Vía Láctea', 'eclipse solar'], '#311B92', 'exo-2', 'tabler'],
-  ['ciudades', 'Ciudades', '🌃', ['Tokio de noche', 'Nueva York skyline', 'París torre Eiffel', 'Dubái', 'Venecia', 'Barcelona Sagrada Familia', 'Hong Kong', 'Londres', 'Santorini', 'Kioto'], '#1A237E', 'montserrat', 'tabler'],
-  ['arte', 'Arte', '🖼️', ['Van Gogh noche estrellada', 'Monet nenúfares', 'Klimt', 'Hokusai la gran ola', 'Sorolla', 'Vermeer', 'Turner', 'Kandinsky', 'Mucha art nouveau', 'Caspar David Friedrich'], '#5D4037', 'playfair-display', 'ph'],
-  ['deporte', 'Deporte', '⚽', ['fútbol estadio', 'Fórmula 1', 'MotoGP', 'baloncesto', 'surf', 'esquí', 'tenis', 'ciclismo', 'escalada', 'boxeo'], '#00C853', 'bebas-neue', 'tabler'],
-  ['estilos', 'Estilos', '✨', ['cyberpunk neón', 'synthwave retro', 'minimalista', 'acuarela', 'vaporwave', 'art déco dorado', 'mármol', 'origami', 'pixel art', 'degradado abstracto'], '#FF00E5', 'rajdhani', 'ph'],
-  ['comida', 'Comida', '🍣', ['sushi', 'café latte art', 'frutas tropicales', 'pizza napolitana', 'macarons', 'tapas', 'helado', 'chocolate', 'té matcha', 'cócteles'], '#FF8F00', 'fredoka', 'ph'],
-  ['musica', 'Música', '🎸', ['guitarra eléctrica', 'piano de cola', 'vinilo', 'concierto rock', 'jazz', 'DJ', 'violín', 'batería', 'orquesta', 'festival'], '#6200EA', 'righteous', 'tabler'],
-].map(([id, nombre, emoji, ideas, color, letra, iconos]) => ({ id, nombre, emoji, ideas, color, letra, iconos }));
-
 // La letra que le va a un tema según lo que se busca (cuando no viene de un evento): palabras → letra de Fontsource
 const LETRAS_POR_PALABRA = [
   [/ferrari|lambo|porsche|bugatti|mclaren|coche|car|f1|f[óo]rmula|motor|racing|tesla|bmw|amg|mustang/i, 'orbitron'],
@@ -113,3 +99,7 @@ const LETRAS_POR_PALABRA = [
   [/naturaleza|bosque|forest|monta[ñn]a|mountain|lago/i, 'nunito'],
 ];
 export function letraPara(texto) { for (const [re, l] of LETRAS_POR_PALABRA) if (re.test(texto)) return l; return null; }
+
+// Letras de adorno: en la hora quedan bien, pero los nombres de las apps y los títulos no se leen con ellas
+const DE_ADORNO = new Set(['monoton', 'press-start-2p', 'unifrakturmaguntia', 'creepster', 'great-vibes', 'parisienne', 'cinzel-decorative', 'mountains-of-christmas', 'uncial-antiqua', 'bungee', 'special-elite', 'dancing-script', 'ma-shan-zheng', 'yatra-one', 'lobster', 'pacifico', 'caveat', 'abril-fatface']);
+export const seLeeBien = (id, categoria = '') => !!id && !DE_ADORNO.has(id) && !['display', 'handwriting'].includes(categoria);

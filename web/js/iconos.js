@@ -1,9 +1,11 @@
 // Packs de iconos: a cada app instalada le toca un icono de una colección de Iconify (las de marcas, con su logo;
 // las del sistema, el dibujo de lo que hacen: cámara, teléfono, ajustes…), dentro de una forma y con los colores del
-// tema. Las que no tienen dibujo usan su propio icono, teñido del color del tema: así todas cambian, en cualquier móvil.
+// tema. Las que no tienen dibujo usan su silueta (la de los iconos temáticos de Android) o su propio icono en los tonos
+// del tema: así todas cambian, en cualquier móvil. Los dibujos y los logos van dentro de la app (iconos.json).
 // Se dibujan aquí (canvas, 192 px) y se guardan en el móvil para la pantalla de inicio de ImaginArt o los accesos directos.
 
 import { svgIcono } from './fuentes.js';
+import { hexALch, lch } from './color.js';
 
 // Lo que hace cada app (por su categoría o su paquete) → el nombre del dibujo en cada colección
 const DIBUJOS = {
@@ -32,7 +34,7 @@ const DIBUJOS = {
   banco: { mdi: 'bank', ph: 'bank', tabler: 'building-bank', solar: 'card', lucide: 'landmark', ri: 'bank', fluent: 'building-bank-24' },
   salud: { mdi: 'heart-pulse', ph: 'heartbeat', tabler: 'heartbeat', solar: 'heart-pulse', lucide: 'heart-pulse', ri: 'heart-pulse', fluent: 'heart-pulse-24' },
   productividad: { mdi: 'briefcase', ph: 'briefcase', tabler: 'briefcase', solar: 'case', lucide: 'briefcase', ri: 'briefcase', fluent: 'briefcase-24' },
-  linterna: { mdi: 'flashlight', ph: 'flashlight', tabler: 'flashlight', solar: 'flashlight', lucide: 'flashlight', ri: 'flashlight', fluent: 'flashlight-24' },
+  linterna: { mdi: 'flashlight', ph: 'flashlight', tabler: 'bulb', solar: 'flashlight', lucide: 'flashlight', ri: 'flashlight', fluent: 'flashlight-24' },
   grabadora: { mdi: 'microphone', ph: 'microphone', tabler: 'microphone', solar: 'microphone', lucide: 'mic', ri: 'mic', fluent: 'mic-24' },
   radio: { mdi: 'radio', ph: 'radio', tabler: 'radio', solar: 'radio', lucide: 'radio', ri: 'radio', fluent: 'radio-button-24' },
   seguridad: { mdi: 'shield-lock', ph: 'shield-check', tabler: 'shield-lock', solar: 'shield-check', lucide: 'shield-check', ri: 'shield-keyhole', fluent: 'shield-lock-24' },
@@ -40,6 +42,43 @@ const DIBUJOS = {
   comida: { mdi: 'food', ph: 'fork-knife', tabler: 'tools-kitchen-2', solar: 'chef-hat', lucide: 'utensils', ri: 'restaurant', fluent: 'food-24' },
   coche: { mdi: 'car', ph: 'car', tabler: 'car', solar: 'wheel', lucide: 'car', ri: 'car', fluent: 'vehicle-car-24' },
   imaginart: { mdi: 'palette', ph: 'palette', tabler: 'palette', solar: 'pallete-2', lucide: 'palette', ri: 'palette', fluent: 'color-24' },
+  compras: { mdi: 'cart', ph: 'shopping-cart', tabler: 'shopping-cart', solar: 'cart-large-2', lucide: 'shopping-cart', ri: 'shopping-cart', fluent: 'cart-24' },
+  bolsa: { mdi: 'shopping', ph: 'bag', tabler: 'shopping-bag', solar: 'bag-3', lucide: 'shopping-bag', ri: 'shopping-bag', fluent: 'shopping-bag-24' },
+  impresora: { mdi: 'printer', ph: 'printer', tabler: 'printer', solar: 'printer', lucide: 'printer', ri: 'printer', fluent: 'print-24' },
+  casa: { mdi: 'home', ph: 'house', tabler: 'home', solar: 'home-2', lucide: 'house', ri: 'home-4', fluent: 'home-24' },
+  clima: { mdi: 'thermometer', ph: 'thermometer', tabler: 'temperature', solar: 'temperature', lucide: 'thermometer', ri: 'temp-hot', fluent: 'temperature-24' },
+  mando: { mdi: 'remote-tv', ph: 'television-simple', tabler: 'device-remote', solar: 'tv', lucide: 'tv', ri: 'remote-control-2', fluent: 'tv-24' },
+  ia: { mdi: 'creation', ph: 'sparkle', tabler: 'sparkles', solar: 'magic-stick-3', lucide: 'sparkles', ri: 'sparkling', fluent: 'sparkle-24' },
+  clave: { mdi: 'key', ph: 'key', tabler: 'key', solar: 'key', lucide: 'key-round', ri: 'key-2', fluent: 'key-24' },
+  deporte: { mdi: 'dumbbell', ph: 'barbell', tabler: 'barbell', solar: 'dumbbell-large', lucide: 'dumbbell', ri: 'run', fluent: 'dumbbell-24' },
+  libros: { mdi: 'book-open', ph: 'book-open', tabler: 'book', solar: 'book', lucide: 'book-open', ri: 'book-open', fluent: 'book-open-24' },
+  documento: { mdi: 'file-document', ph: 'file-text', tabler: 'file-text', solar: 'document-text', lucide: 'file-text', ri: 'file-text', fluent: 'document-24' },
+  transporte: { mdi: 'bus', ph: 'bus', tabler: 'bus', solar: 'bus', lucide: 'bus', ri: 'bus', fluent: 'vehicle-bus-24' },
+  gasolina: { mdi: 'gas-station', ph: 'gas-pump', tabler: 'gas-station', solar: 'gas-station', lucide: 'fuel', ri: 'gas-station', fluent: 'gas-pump-24' },
+  wifi: { mdi: 'wifi', ph: 'wifi-high', tabler: 'wifi', solar: 'wi-fi-router', lucide: 'wifi', ri: 'router', fluent: 'wifi-1-24' },
+  traductor: { mdi: 'translate', ph: 'translate', tabler: 'language', solar: 'translation', lucide: 'languages', ri: 'translate-2', fluent: 'translate-24' },
+  educacion: { mdi: 'school', ph: 'graduation-cap', tabler: 'school', solar: 'square-academic-cap', lucide: 'graduation-cap', ri: 'graduation-cap', fluent: 'hat-graduation-24' },
+  perro: { mdi: 'paw', ph: 'paw-print', tabler: 'paw', solar: 'paw', lucide: 'paw-print', ri: 'bear-smile', fluent: 'animal-paw-print-24' },
+  bebe: { mdi: 'baby-face', ph: 'baby', tabler: 'mood-kid', solar: 'smile-circle', lucide: 'baby', ri: 'emotion-happy', fluent: 'emoji-24' },
+  dibujo: { mdi: 'brush', ph: 'paint-brush', tabler: 'brush', solar: 'palette-round', lucide: 'brush', ri: 'brush', fluent: 'paint-brush-24' },
+  bloqueo: { mdi: 'cancel', ph: 'prohibit', tabler: 'ban', solar: 'forbidden-circle', lucide: 'ban', ri: 'forbid', fluent: 'prohibited-24' },
+  luz: { mdi: 'lightbulb', ph: 'lightbulb', tabler: 'bulb', solar: 'lightbulb', lucide: 'lightbulb', ri: 'lightbulb', fluent: 'lightbulb-24' },
+  paquete: { mdi: 'package-variant-closed', ph: 'package', tabler: 'package', solar: 'box', lucide: 'package', ri: 'box-3', fluent: 'box-24' },
+  escaner: { mdi: 'line-scan', ph: 'scan', tabler: 'scan', solar: 'scanner', lucide: 'scan-line', ri: 'qr-scan-2', fluent: 'scan-24' },
+  descargas: { mdi: 'download', ph: 'download-simple', tabler: 'download', solar: 'download-minimalistic', lucide: 'download', ri: 'download-2', fluent: 'arrow-download-24' },
+  regalo: { mdi: 'gift', ph: 'gift', tabler: 'gift', solar: 'gift', lucide: 'gift', ri: 'gift', fluent: 'gift-24' },
+  nube: { mdi: 'cloud', ph: 'cloud', tabler: 'cloud', solar: 'cloud', lucide: 'cloud', ri: 'cloud', fluent: 'cloud-24' },
+  codigo: { mdi: 'code-tags', ph: 'code', tabler: 'code', solar: 'code', lucide: 'code', ri: 'code', fluent: 'code-24' },
+  estrella: { mdi: 'star', ph: 'star', tabler: 'star', solar: 'star', lucide: 'star', ri: 'star', fluent: 'star-24' },
+  medico: { mdi: 'medical-bag', ph: 'first-aid-kit', tabler: 'first-aid-kit', solar: 'medical-kit', lucide: 'briefcase-medical', ri: 'first-aid-kit', fluent: 'briefcase-medical-24' },
+  grafica: { mdi: 'chart-line', ph: 'chart-line-up', tabler: 'chart-line', solar: 'graph-up', lucide: 'chart-line', ri: 'line-chart', fluent: 'data-trending-24' },
+  herramientas: { mdi: 'wrench', ph: 'wrench', tabler: 'tool', solar: 'sledgehammer', lucide: 'wrench', ri: 'tools', fluent: 'wrench-24' },
+  dinero: { mdi: 'cash', ph: 'money', tabler: 'cash', solar: 'wallet-money', lucide: 'banknote', ri: 'money-euro-circle', fluent: 'money-24' },
+  musicaVideo: { mdi: 'movie-open', ph: 'film-slate', tabler: 'movie', solar: 'clapperboard-play', lucide: 'clapperboard', ri: 'film', fluent: 'movies-and-tv-24' },
+  tele: { mdi: 'television', ph: 'television', tabler: 'device-tv', solar: 'tv', lucide: 'tv', ri: 'tv-2', fluent: 'tv-24' },
+  reloj2: { mdi: 'watch', ph: 'watch', tabler: 'device-watch', solar: 'smart-home', lucide: 'watch', ri: 'time', fluent: 'smartwatch-24' },
+  cascos: { mdi: 'earbuds', ph: 'headphones', tabler: 'headphones', solar: 'headphones-round-sound', lucide: 'headphones', ri: 'headphone', fluent: 'headphones-24' },
+  llamadaVideo: { mdi: 'video', ph: 'video-camera', tabler: 'video', solar: 'videocamera-record', lucide: 'video', ri: 'vidicon', fluent: 'video-24' },
 };
 // Los nombres que cambian entre relleno y línea en cada colección
 const VARIANTE = {
@@ -53,52 +92,88 @@ const VARIANTE = {
 };
 // Marcas: paquete → su logo en Simple Icons (sale el logo de verdad, en el color del tema)
 const MARCAS = {
-  'com.whatsapp': 'whatsapp', 'com.whatsapp.w4b': 'whatsapp', 'com.instagram.android': 'instagram', 'com.facebook.katana': 'facebook', 'com.facebook.orca': 'messenger',
-  'org.telegram.messenger': 'telegram', 'com.google.android.youtube': 'youtube', 'com.spotify.music': 'spotify', 'com.netflix.mediaclient': 'netflix',
-  'com.zhiliaoapp.musically': 'tiktok', 'com.ss.android.ugc.trill': 'tiktok', 'com.twitter.android': 'x', 'com.snapchat.android': 'snapchat', 'com.pinterest': 'pinterest',
-  'com.reddit.frontpage': 'reddit', 'com.linkedin.android': 'linkedin', 'com.discord': 'discord', 'tv.twitch.android.app': 'twitch', 'com.amazon.mShop.android.shopping': 'amazon',
-  'com.google.android.gm': 'gmail', 'com.google.android.apps.maps': 'googlemaps', 'com.android.chrome': 'googlechrome', 'com.google.android.apps.photos': 'googlephotos',
-  'com.google.android.apps.docs': 'googledrive', 'com.android.vending': 'googleplay', 'com.google.android.googlequicksearchbox': 'google', 'com.google.android.keep': 'googlekeep',
-  'com.google.android.calendar': 'googlecalendar', 'com.google.android.apps.translate': 'googletranslate', 'com.google.android.apps.youtube.music': 'youtubemusic',
-  'com.google.android.apps.meetings': 'googlemeet', 'com.google.android.apps.tachyon': 'googlemeet', 'com.google.android.apps.bard': 'googlegemini', 'com.openai.chatgpt': 'openai',
-  'com.anthropic.claude': 'claude', 'com.microsoft.teams': 'microsoftteams', 'com.microsoft.office.outlook': 'microsoftoutlook', 'com.skype.raider': 'skype',
-  'com.zoom.videomeetings': 'zoom', 'com.paypal.android.p2pmobile': 'paypal', 'com.ubercab': 'uber', 'com.airbnb.android': 'airbnb', 'com.booking': 'bookingdotcom',
-  'com.duolingo': 'duolingo', 'com.shazam.android': 'shazam', 'com.soundcloud.android': 'soundcloud', 'deezer.android.app': 'deezer', 'com.amazon.avod.thirdpartyclient': 'primevideo',
-  'com.disney.disneyplus': 'disneyplus', 'com.hbo.hbonow': 'hbo', 'com.valvesoftware.android.steam.community': 'steam', 'com.epicgames.fortnite': 'epicgames',
-  'com.github.android': 'github', 'com.dropbox.android': 'dropbox', 'com.evernote': 'evernote', 'com.todoist': 'todoist', 'notion.id': 'notion', 'com.slack': 'slack',
-  'com.wallapop': 'wallapop', 'com.aliexpress.buyer': 'aliexpress', 'com.ebay.mobile': 'ebay', 'com.shopify.mobile': 'shopify', 'com.strava': 'strava', 'com.waze': 'waze',
-  'com.tinder': 'tinder', 'com.bumble.app': 'bumble', 'org.mozilla.firefox': 'firefoxbrowser', 'com.brave.browser': 'brave', 'com.opera.browser': 'opera',
-  'com.microsoft.emmx': 'microsoftedge', 'com.samsung.android.app.notes': 'samsung', 'com.sec.android.app.sbrowser': 'samsung', 'com.vinted': 'vinted', 'com.glovo': 'glovo',
-  'com.revolut.revolut': 'revolut', 'com.google.android.apps.walletnfcrel': 'googlewallet', 'com.signal.android': 'signal', 'org.thoughtcrime.securesms': 'signal',
-  'com.google.android.apps.nbu.paisa.user': 'googlepay', 'com.mercadolibre': 'mercadopago', 'com.kakao.talk': 'kakaotalk', 'jp.naver.line.android': 'line', 'com.viber.voip': 'viber',
-  'com.tencent.mm': 'wechat', 'com.threads.android': 'threads', 'com.instagram.barcelona': 'threads', 'com.bereal.ft': 'bereal', 'com.imdb.mobile': 'imdb', 'com.crunchyroll.crunchyroid': 'crunchyroll',
+  'com.whatsapp': 'whatsapp', 'com.whatsapp.w4b': 'whatsapp', 'com.instagram.android': 'instagram', 'com.facebook.katana': 'facebook',
+  'com.facebook.orca': 'messenger', 'org.telegram.messenger': 'telegram', 'com.google.android.youtube': 'youtube', 'com.spotify.music': 'spotify',
+  'com.netflix.mediaclient': 'netflix', 'com.zhiliaoapp.musically': 'tiktok', 'com.ss.android.ugc.trill': 'tiktok', 'com.twitter.android': 'x',
+  'com.snapchat.android': 'snapchat', 'com.pinterest': 'pinterest', 'com.reddit.frontpage': 'reddit', 'com.linkedin.android': 'linkedin',
+  'com.discord': 'discord', 'tv.twitch.android.app': 'twitch', 'com.amazon.mShop.android.shopping': 'amazon', 'com.google.android.gm': 'gmail',
+  'com.google.android.apps.maps': 'googlemaps', 'com.android.chrome': 'googlechrome', 'com.google.android.apps.photos': 'googlephotos', 'com.google.android.apps.docs': 'googledrive',
+  'com.android.vending': 'googleplay', 'com.google.android.googlequicksearchbox': 'google', 'com.google.android.keep': 'googlekeep', 'com.google.android.calendar': 'googlecalendar',
+  'com.google.android.apps.translate': 'googletranslate', 'com.google.android.apps.youtube.music': 'youtubemusic', 'com.google.android.apps.meetings': 'googlemeet', 'com.google.android.apps.tachyon': 'googlemeet',
+  'com.google.android.apps.bard': 'googlegemini', 'com.openai.chatgpt': 'openai', 'com.anthropic.claude': 'claude', 'com.microsoft.teams': 'microsoftteams',
+  'com.microsoft.office.outlook': 'microsoftoutlook', 'com.skype.raider': 'skype', 'com.zoom.videomeetings': 'zoom', 'com.paypal.android.p2pmobile': 'paypal',
+  'com.ubercab': 'uber', 'com.airbnb.android': 'airbnb', 'com.booking': 'bookingdotcom', 'com.duolingo': 'duolingo',
+  'com.shazam.android': 'shazam', 'com.soundcloud.android': 'soundcloud', 'deezer.android.app': 'deezer', 'com.amazon.avod.thirdpartyclient': 'primevideo',
+  'com.hbo.hbonow': 'hbo', 'com.valvesoftware.android.steam.community': 'steam', 'com.epicgames.fortnite': 'epicgames', 'com.github.android': 'github',
+  'com.dropbox.android': 'dropbox', 'com.evernote': 'evernote', 'com.todoist': 'todoist', 'notion.id': 'notion',
+  'com.slack': 'slack', 'com.aliexpress.buyer': 'aliexpress', 'com.ebay.mobile': 'ebay', 'com.shopify.mobile': 'shopify',
+  'com.strava': 'strava', 'com.waze': 'waze', 'com.tinder': 'tinder', 'org.mozilla.firefox': 'firefoxbrowser',
+  'com.brave.browser': 'brave', 'com.opera.browser': 'opera', 'com.microsoft.emmx': 'microsoftedge', 'com.vinted': 'vinted',
+  'com.glovo': 'glovo', 'com.revolut.revolut': 'revolut', 'com.signal.android': 'signal', 'org.thoughtcrime.securesms': 'signal',
+  'com.google.android.apps.nbu.paisa.user': 'googlepay', 'com.mercadolibre': 'mercadopago', 'com.kakao.talk': 'kakaotalk', 'jp.naver.line.android': 'line',
+  'com.viber.voip': 'viber', 'com.tencent.mm': 'wechat', 'com.threads.android': 'threads', 'com.instagram.barcelona': 'threads',
+  'com.bereal.ft': 'bereal', 'com.imdb.mobile': 'imdb', 'com.crunchyroll.crunchyroid': 'crunchyroll', 'com.canva.editor': 'canva',
+  'com.bitwarden.x8bit': 'bitwarden', 'com.x8bit.bitwarden': 'bitwarden', 'com.sonos.acr2': 'sonos', 'com.sonos.acr': 'sonos',
+  'io.homeassistant.companion.android': 'homeassistant', 'com.amazon.dee.app': 'amazonalexa', 'com.garmin.android.apps.connectmobile': 'garmin', 'com.fitbit.FitbitMobile': 'fitbit',
+  'com.roblox.client': 'roblox', 'com.mojang.minecraftpe': 'minecraft', 'com.ryanair.cheapflights': 'ryanair', 'com.iberia.android': 'iberia',
+  'com.tripadvisor.tripadvisor': 'tripadvisor', 'com.ubercab.eats': 'ubereats', 'com.lidl.eci.lidlplus': 'lidl', 'com.carrefour.fid.android': 'carrefour',
+  'xyz.blueskyweb.app': 'bluesky', 'com.samsung.android.oneconnect': 'smartthings', 'com.microsoft.skydrive': 'microsoftonedrive', 'com.microsoft.office.word': 'microsoftword',
+  'com.microsoft.office.excel': 'microsoftexcel', 'com.hp.printercontrol': 'hp', 'epson.print': 'epson', 'com.wbd.stream': 'hbomax',
+  'com.philips.lighting.hue2': 'philipshue', 'org.videolan.vlc': 'vlcmediaplayer', 'com.google.android.apps.authenticator2': 'googleauthenticator', 'com.google.android.apps.chromecast.app': 'googlehome',
+  'com.google.android.apps.fitness': 'googlefit', 'com.samsung.android.spay': 'samsungpay', 'com.vercel': 'vercel', 'com.teslamotors.tesla': 'tesla',
+  'com.volkswagen.weconnect': 'volkswagen', 'de.volkswagen.carnet.eu.eremote': 'volkswagen', 'ai.perplexity.app.android': 'perplexity', 'ch.protonmail.android': 'protonmail',
+  'com.nordvpn.android': 'nordvpn', 'com.plexapp.android': 'plex', 'com.audible.application': 'audible', 'com.ikea.kompis': 'ikea',
+  'com.ingka.ikea.app': 'ikea', 'com.nike.omega': 'nike', 'de.number26.android': 'n26', 'com.stremio.one': 'stremio',
+  'org.jellyfin.mobile': 'jellyfin', 'com.deepseek.chat': 'deepseek', 'com.trello': 'trello', 'com.asana.app': 'asana',
 };
 // Paquetes del sistema y de las marcas (Samsung, Xiaomi, OPPO, Huawei…) → lo que hacen, cuando Android no lo dice
 const POR_PAQUETE = [
-  [/camera|camara|cam$/i, 'camara'], [/dialer|phone|contacts.*dial|incallui|telecom/i, 'telefono'], [/messag|mms|sms/i, 'mensajes'], [/contacts|people/i, 'contactos'],
-  [/settings|setting$/i, 'ajustes'], [/gallery|photos|album/i, 'galeria'], [/clock|alarm/i, 'reloj'], [/calendar/i, 'calendario'], [/calculator|calc/i, 'calculadora'],
-  [/browser|chrome|sbrowser|internet/i, 'navegador'], [/mail|email/i, 'correo'], [/maps|navigation/i, 'mapas'], [/music|player\.music/i, 'musica'], [/video|tv|movies/i, 'video'],
-  [/store|market|vending|appgallery|themestore/i, 'tienda'], [/files|filemanager|documentsui|myfiles/i, 'archivos'], [/notes|memo|keep/i, 'notas'], [/weather/i, 'tiempo'],
-  [/game/i, 'juegos'], [/health|fit/i, 'salud'], [/torch|flashlight/i, 'linterna'], [/recorder|soundrecorder/i, 'grabadora'], [/fmradio|radio/i, 'radio'],
-  [/security|securitycenter|antivirus|smartmanager|lool/i, 'seguridad'], [/bank|bbva|santander|caixa|ing\.|sabadell|wallet|pay/i, 'banco'], [/news/i, 'noticias'],
-  [/imaginart/i, 'imaginart'], [/car|auto/i, 'coche'], [/travel|flight|renfe|booking/i, 'viajes'], [/food|eats|glovo|justeat|deliveroo/i, 'comida'],
+  [/imaginart/i, 'imaginart'], [/authenticator|\bauth\b|password|contrase|llavero|keepass|1password|clave\b|cl@ve/i, 'clave'],
+  [/camera|c[áa]mara|\bcam$/i, 'camara'], [/\bdialer|\.phone$|incallui|tel[ée]fono/i, 'telefono'], [/messag|\bmms|\bsms|mensajes/i, 'mensajes'], [/contacts?\b|people\b|contactos/i, 'contactos'],
+  [/chatgpt|copilot|gemini|\bai\b|\bia\b|bixby|assistant|asistente/i, 'ia'], [/calculat|calculadora/i, 'calculadora'], [/calendar/i, 'calendario'], [/deskclock|clockpackage|\bclock|alarm\b|reloj\b/i, 'reloj'],
+  [/adblock|blocker|bloquea/i, 'bloqueo'], [/recorder|grabadora|voicenote/i, 'grabadora'], [/translat|traduc/i, 'traductor'], [/gallery|photos?\b|album|galer[íi]a|fotos/i, 'galeria'],
+  [/browser|chrome|internet\b|navegador/i, 'navegador'], [/\bmail|email|correo/i, 'correo'], [/\bmaps?\b|navigation|mapas|\bgps\b/i, 'mapas'], [/weather|tiempo\b|aemet|meteo/i, 'tiempo'],
+  [/print|impresora|brother/i, 'impresora'], [/scan|esc[áa]ner|\bqr\b/i, 'escaner'], [/\bpdf|docs?\b|documento|office|word\b|firma/i, 'documento'], [/files?\b|filemanager|documentsui|myfiles|archivos/i, 'archivos'],
+  [/notes?\b|\bmemo\b|\bkeep\b|notas/i, 'notas'], [/ariston|clima|thermo|aire acond|daikin|heating|calef|netatmo|tado/i, 'clima'], [/broadlink|remote|mando\b/i, 'mando'],
+  [/smart ?home|smartlife|tuya|\bhome\b|domotic|alarma|shelly|ewelink|roborock|roomba|xiaomi\.smarthome/i, 'casa'], [/\bhue\b|light|\bluz\b|bombilla/i, 'luz'], [/router|wi-?fi|fing\b|speedtest/i, 'wifi'],
+  [/parcel|paquete|correos|\bseur|\bgls\b|\bmrw\b|shipment|env[íi]o/i, 'paquete'], [/supermarket|mercadona|carrefour|\bdia\b|groc|lista de la compra|buymeapie|shopping ?list|alcampo|eroski/i, 'compras'],
+  [/shop|tienda|\bstore\b|vending|appgallery|themestore|samsungapps|zara|shein|temu|zalando|decathlon|leroy/i, 'bolsa'], [/insurance|seguros|mapfre|\bmutua/i, 'seguridad'],
+  [/\bbank|banco|bbva|santander|caixa|\bing\b|\.ing\.|sabadell|abanca|bankinter|unicaja|kutxa|openbank|imagin\b|evo\b/i, 'banco'], [/wallet|\bpay\b|bizum|cartera/i, 'dinero'],
+  [/invest|bolsa\b|broker|trading|crypto|insig/i, 'grafica'], [/salud|sergas|\bsas\b|doctor|m[ée]dico|clinic|farmac|hospital|quir[óo]n|sanitas/i, 'medico'], [/health|\bfit/i, 'salud'],
+  [/gym|workout|entren|running|deporte|sport|f[úu]tbol|futbol|marca\b/i, 'deporte'], [/recipe|receta|food|eats|glovo|justeat|deliveroo|restaurant|aliment|comida|cocina/i, 'comida'],
+  [/gas(oil|olin)|repsol|cepsa|galp|\bfuel/i, 'gasolina'], [/\bbus\b|metro\b|tren\b|renfe|transit|moovit|\btaxi|cabify|\bbolt\b|emt\b/i, 'transporte'], [/travel|flight|vuelo|viaje|hotel|booking|vueling|aena/i, 'viajes'],
+  [/\bcars?\b|\bcoche|\bauto\b|parking|\bdgt\b|obd|e-?park/i, 'coche'], [/earbuds|\bbuds\b|headphone|auricular/i, 'cascos'], [/\bavr\b|receiver|denon|yamaha|bose|\bjbl\b|altavoz|speaker/i, 'audio'],
+  [/\bwatch|wear\b|gear/i, 'reloj2'], [/music|m[úu]sica/i, 'musica'], [/fmradio|radio\b/i, 'radio'], [/\btv\b|iptv|television|movistar|orange tv|atresplayer|mitele|rtve/i, 'tele'], [/video|movies|pel[íi]cula|cine/i, 'video'],
+  [/meet\b|webex|videollamada/i, 'llamadaVideo'], [/book|libro|ebook|reader|lectur|kindle/i, 'libros'], [/school|colegio|escuela|\bedu|curso|aula|universi|learn/i, 'educacion'], [/news|noticias|peri[óo]dico|diario|elpais|elmundo|\bvoz\b/i, 'noticias'],
+  [/baby|beb[ée]/i, 'bebe'], [/\bpet\b|mascota|perro|\bdog/i, 'perro'], [/draw|paint|dibuj|editor|sketch/i, 'dibujo'], [/torch|flashlight|linterna/i, 'linterna'], [/download|descarga|torrent/i, 'descargas'],
+  [/cloud|nube|backup/i, 'nube'], [/github|terminal|termux|\bcode\b|developer/i, 'codigo'], [/security|antivirus|smartmanager|\blool\b|\bvpn\b|device ?care|mantenimiento/i, 'seguridad'],
+  [/tools?\b|herramient|goodlock|sidesync/i, 'herramientas'], [/game|juego/i, 'juegos'], [/settings?\b|ajustes/i, 'ajustes'],
 ];
-/** De Android: la categoría de la app (ApplicationInfo.category). */
-const POR_CATEGORIA = { juego: 'juegos', audio: 'audio', video: 'video', imagen: 'galeria', social: 'social', noticias: 'noticias', mapas: 'mapas', productividad: 'productividad',
-  accesibilidad: 'ajustes' };
+/** De Android: la categoría de la app, solo las que dicen algo («productividad» se la ponen a cualquiera: daba maletines). */
+const POR_CATEGORIA = { juego: 'juegos', audio: 'audio', video: 'video', imagen: 'galeria', social: 'social', noticias: 'noticias', mapas: 'mapas' };
 
-/** El dibujo de una app en una colección ('mdi:camera'…) o null si no tiene (entonces, su icono teñido). */
+// Los dibujos que van dentro de la app: { 'ph:camera-fill': [dibujo, ancho, alto] }
+let incluidos = null;
+const cargarIncluidos = () => (incluidos ||= fetch(new URL('../iconos.json', import.meta.url)).then((r) => r.json()).catch(() => ({})));
+const LOGOS = new Set(Object.values(MARCAS));
+let logosPorNombre = null;
+
+/** El dibujo de una app en una colección ('mdi:camera'…) o null si no tiene (entonces, su propio icono en los tonos del tema). */
 export function dibujoDe(app, coleccion, estilo = 'relleno') {
-  if (coleccion === 'simple-icons' || coleccion === 'marcas') {
-    const m = MARCAS[app.paquete]; return m ? `simple-icons:${m}` : null;
-  }
-  const marca = MARCAS[app.paquete];
+  // Su logo: por el paquete o porque la app se llama justo así («Canva», «IKEA»)
+  const simple = String(app.nombre || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+  const marca = MARCAS[app.paquete] || (simple.length > 2 && (logosPorNombre?.has(simple) || LOGOS.has(simple)) ? simple : null);
   if (marca && coleccion !== 'sin-marcas') return `simple-icons:${marca}`;
-  const que = app.categoria && DIBUJOS[app.categoria] ? app.categoria : (POR_PAQUETE.find(([re]) => re.test(app.paquete))?.[1] || POR_CATEGORIA[app.categoria]);
-  const n = que && DIBUJOS[que]?.[coleccion];
+  if (coleccion === 'simple-icons' || coleccion === 'marcas') return null;
+  const texto = `${app.paquete} ${app.nombre || ''}`.replace(/_/g, ' ');
+  const que = DIBUJOS[app.categoria] && !['productividad', 'social', 'audio', 'video'].includes(app.categoria) ? app.categoria
+    : POR_PAQUETE.find(([re]) => re.test(texto))?.[1] || POR_CATEGORIA[app.categoria];
+  // Las colecciones que no tienen estos dibujos usan los de Phosphor
+  const col = que && DIBUJOS[que] && !DIBUJOS[que][coleccion] ? 'ph' : coleccion;
+  const n = que && DIBUJOS[que]?.[col];
   if (!n) return null;
-  const v = VARIANTE[coleccion]?.[estilo === 'linea' || estilo === 'neon' ? 'linea' : estilo === 'duo' ? 'duo' : 'relleno'] || ((x) => x);
-  return `${coleccion}:${v(n)}`;
+  const v = VARIANTE[col]?.[estilo === 'linea' || estilo === 'neon' ? 'linea' : estilo === 'duo' ? 'duo' : 'relleno'] || VARIANTE[col]?.relleno || ((x) => x);
+  return `${col}:${v(n)}`;
 }
 
 // ---------- Formas ----------
@@ -128,9 +203,19 @@ const cargarImagen = (src) => new Promise((ok, mal) => { const i = new Image(); 
 const svgADataUrl = (svg) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 const cacheSvg = new Map();
 async function svg(icono, color) {
+  const d = await cargarIncluidos();
+  logosPorNombre ||= new Set(Object.keys(d).filter((k) => k.startsWith('simple-icons:')).map((k) => k.slice(13)));
+  if (d[icono]) { const [b, w, h] = d[icono]; return `<svg xmlns="http://www.w3.org/2000/svg" width="${w * 8}" height="${h * 8}" viewBox="0 0 ${w} ${h}">${b.replaceAll('currentColor', color)}</svg>`; }
   const k = `${icono}|${color}`;
-  if (!cacheSvg.has(k)) cacheSvg.set(k, svgIcono(icono, color).catch(() => null));
+  // Si falla (sin conexión), no se recuerda: la próxima vez se vuelve a pedir
+  if (!cacheSvg.has(k)) cacheSvg.set(k, svgIcono(icono, color).catch(() => null).then((r) => { if (!r) cacheSvg.delete(k); return r; }));
   return cacheSvg.get(k);
+}
+/** Los colores de los iconos: el dibujo siempre se lee bien sobre su fondo (blanco sobre color, o color oscuro sobre pastel). */
+function coloresIcono(c) {
+  const [, C1, h1] = hexALch(c.primario); const L1 = hexALch(c.primario)[0]; const [L2, C2, h2] = hexALch(c.secundario || c.primario);
+  if (c.modo === 'claro') return { a: lch(0.93, Math.min(C1, 0.07), h1), b: lch(0.85, Math.min(C2, 0.09), h2), dibujo: lch(0.36, Math.max(0.05, Math.min(C1, 0.13)), h1) };
+  return { a: lch(Math.min(L1, 0.62), C1, h1), b: lch(Math.min(L2, 0.52), C2, h2), dibujo: '#FFFFFF' };
 }
 
 /**
@@ -142,61 +227,82 @@ export const ESTILOS = [['relleno', 'Relleno'], ['linea', 'Línea'], ['cristal',
 
 /** Dibuja el icono de una app con un pack. Devuelve data:image/png (192 px). */
 export async function dibujar(app, pack, colores, t = 192) {
+  await cargarIncluidos().then((d) => { logosPorNombre ||= new Set(Object.keys(d).filter((k) => k.startsWith('simple-icons:')).map((k) => k.slice(13))); });
   const c = document.createElement('canvas'); c.width = t; c.height = t;
   const x = c.getContext('2d');
-  const forma = trazarForma(x, pack.forma || 'circulo', t);
+  const sinFondo = (pack.forma || 'circulo') === 'ninguna';
+  const forma = trazarForma(x, sinFondo ? 'squircle' : pack.forma || 'circulo', t);
   const estilo = pack.estilo || 'relleno';
-  const prim = colores.primario, sec = colores.secundario || colores.primario, acento = colores.acento || prim;
+  const prim = colores.primario, acento = colores.acento || prim;
+  const ci = coloresIcono(colores);
+  const solido = estilo === 'relleno' || estilo === 'duo' || estilo === 'tintado' || estilo === 'original';
+  const oscuroLinea = colores.modo === 'claro' ? '#FFFFFF' : colores.superficie || '#222222';
   // Fondo de la forma
-  if ((pack.forma || 'circulo') !== 'ninguna') {
-    if (estilo === 'relleno' || estilo === 'duo') { const g = x.createLinearGradient(0, 0, t, t); g.addColorStop(0, prim); g.addColorStop(1, sec); x.fillStyle = g; }
+  const fondo = () => {
+    if (solido) { const g = x.createLinearGradient(0, 0, t, t); g.addColorStop(0, ci.a); g.addColorStop(1, ci.b); x.fillStyle = g; }
     else if (estilo === 'neon') x.fillStyle = '#05050A';
-    else if (estilo === 'cristal') x.fillStyle = colores.modo === 'claro' ? 'rgba(255,255,255,.72)' : 'rgba(255,255,255,.16)';
-    else x.fillStyle = colores.superficie || '#222';
+    else if (estilo === 'cristal') x.fillStyle = colores.modo === 'claro' ? 'rgba(255,255,255,.78)' : 'rgba(20,20,30,.42)';
+    else x.fillStyle = oscuroLinea;
     x.fill(forma);
-    if (estilo === 'linea' || estilo === 'cristal') { x.save(); x.clip(forma); x.lineWidth = t * 0.07; x.strokeStyle = estilo === 'linea' ? prim : 'rgba(255,255,255,.45)'; x.stroke(forma); x.restore(); }
-  }
-  const colorDibujo = estilo === 'relleno' || estilo === 'duo' ? (colores.sobrePrimario || '#fff') : estilo === 'neon' ? acento : estilo === 'cristal' ? colores.texto : prim;
+    if (!solido) { x.save(); x.clip(forma); x.lineWidth = t * (estilo === 'linea' ? 0.06 : 0.035); x.strokeStyle = estilo === 'linea' ? prim : estilo === 'neon' ? acento : 'rgba(255,255,255,.5)'; x.stroke(forma); x.restore(); }
+  };
+  if (!sinFondo) fondo();
+  const colorDibujo = sinFondo ? (colores.modo === 'claro' ? ci.dibujo : lch(0.88, 0.09, hexALch(prim)[2])) : solido ? ci.dibujo : estilo === 'neon' ? acento : estilo === 'cristal' ? (colores.modo === 'claro' ? ci.dibujo : '#FFFFFF') : prim;
   const dibujo = ['tintado', 'original'].includes(estilo) ? null : dibujoDe(app, pack.coleccion || 'ph', estilo);
-  const m = t * (pack.margen ?? 0.24);
-  x.save(); if ((pack.forma || 'circulo') !== 'ninguna') x.clip(forma);
+  const m = t * (pack.margen ?? (sinFondo ? 0.13 : 0.25));
+  const poner = (img) => {
+    // Sin deformar los que no son cuadrados
+    const w = img.naturalWidth || 1; const h = img.naturalHeight || 1; const k = (t - 2 * m) / Math.max(w, h);
+    const pintar = () => x.drawImage(img, (t - w * k) / 2, (t - h * k) / 2, w * k, h * k);
+    if (estilo === 'neon') { x.shadowColor = acento; x.shadowBlur = t * 0.12; pintar(); }
+    else if (sinFondo) { x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = t * 0.04; }
+    pintar(); x.shadowBlur = 0;
+  };
+  x.save(); x.clip(forma);
   let hecho = false;
   if (dibujo) {
     const s = await svg(dibujo, colorDibujo);
-    if (s) {
-      try {
-        const img = await cargarImagen(svgADataUrl(s));
-        if (estilo === 'neon') { x.shadowColor = acento; x.shadowBlur = t * 0.12; }
-        x.drawImage(img, m, m, t - 2 * m, t - 2 * m);
-        if (estilo === 'neon') x.drawImage(img, m, m, t - 2 * m, t - 2 * m);
-        hecho = true;
-      } catch { /* sin dibujo: el icono de la app */ }
+    if (s) { try { poner(await cargarImagen(svgADataUrl(s))); hecho = true; } catch { /* sin dibujo: el icono de la app */ } }
+  }
+  // La silueta de la app (la de los iconos temáticos de Android), del color del dibujo
+  if (!hecho && app.mono && estilo !== 'original') {
+    const img = await cargarImagen(app.mono).catch(() => null);
+    if (img) {
+      const k = document.createElement('canvas'); k.width = t; k.height = t; const kx = k.getContext('2d');
+      kx.drawImage(img, 0, 0, t, t); kx.globalCompositeOperation = 'source-in'; kx.fillStyle = colorDibujo; kx.fillRect(0, 0, t, t);
+      if (estilo === 'neon') { x.shadowColor = acento; x.shadowBlur = t * 0.1; }
+      const g = sinFondo ? 1.25 : 1; x.drawImage(k, (t - t * g) / 2, (t - t * g) / 2, t * g, t * g); x.shadowBlur = 0; hecho = true;
     }
   }
   if (!hecho && app.icono) {
     const img = await cargarImagen(app.icono).catch(() => null);
     if (img) {
-      if (estilo === 'original') { x.drawImage(img, 0, 0, t, t); }
-      else {
-        // El icono de la app como silueta del color del dibujo: se dibuja y se pinta encima solo donde hay icono
-        const k = document.createElement('canvas'); k.width = t; k.height = t; const kx = k.getContext('2d');
-        const mm = m * 0.75; kx.drawImage(img, mm, mm, t - 2 * mm, t - 2 * mm);
-        // Silueta suave: el brillo del original da la intensidad (así se ven los detalles del logo)
-        const d = kx.getImageData(0, 0, t, t); const [R, G, B] = hex(colorDibujo);
-        for (let i = 0; i < d.data.length; i += 4) {
-          const l = (0.3 * d.data[i] + 0.59 * d.data[i + 1] + 0.11 * d.data[i + 2]) / 255;
-          const a = d.data[i + 3] / 255;
-          const fuerza = (estilo === 'relleno' || estilo === 'duo' ? 0.55 + 0.45 * l : 0.45 + 0.55 * (1 - Math.abs(l - 0.5) * 2) ** 0.5);
-          d.data[i] = R; d.data[i + 1] = G; d.data[i + 2] = B; d.data[i + 3] = Math.round(255 * a * Math.min(1, fuerza));
+      if (sinFondo && !solido) fondo();
+      const aire = app.lleno ? 0 : t * 0.14;
+      const k = document.createElement('canvas'); k.width = t; k.height = t; const kx = k.getContext('2d', { willReadFrequently: true });
+      kx.drawImage(img, aire, aire, t - 2 * aire, t - 2 * aire);
+      if (estilo !== 'original') {
+        // El icono entero en los tonos del tema: lo oscuro, al tono oscuro; lo claro, al claro (se reconoce y conjunta)
+        const h = hexALch(prim)[2]; const C = Math.min(0.16, hexALch(prim)[1]);
+        const [o, z] = (estilo === 'neon' ? ['#05050A', acento] : estilo === 'linea' || estilo === 'cristal' ? [colores.modo === 'claro' ? '#FFFFFF' : lch(0.2, C * 0.4, h), prim]
+          : colores.modo === 'claro' ? [lch(0.4, C, h), lch(0.95, 0.03, h)] : [lch(0.34, C, h), lch(0.97, 0.02, h)]).map(hex);
+        const d = kx.getImageData(0, 0, t, t); const p = d.data; const luz = [];
+        for (let i = 0; i < p.length; i += 4) if (p[i + 3] > 40) luz.push((0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2]) / 255);
+        luz.sort((a, b) => a - b); const min = luz[Math.floor(luz.length * 0.03)] || 0; const max = luz[Math.floor(luz.length * 0.97)] ?? 1; const rango = Math.max(0.12, max - min);
+        for (let i = 0; i < p.length; i += 4) {
+          const l = Math.min(1, Math.max(0, ((0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2]) / 255 - min) / rango));
+          for (let j = 0; j < 3; j++) p[i + j] = o[j] + (z[j] - o[j]) * l;
         }
         kx.putImageData(d, 0, 0);
-        if (estilo === 'neon') { x.shadowColor = acento; x.shadowBlur = t * 0.1; }
-        x.drawImage(k, 0, 0);
       }
+      x.drawImage(k, 0, 0);
     } else {
       x.fillStyle = colorDibujo; x.font = `700 ${t * 0.42}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
       x.fillText((app.nombre || '?')[0].toUpperCase(), t / 2, t / 2 + t * 0.02);
     }
+  } else if (!hecho) {
+    x.fillStyle = colorDibujo; x.font = `700 ${t * 0.42}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText((app.nombre || '?')[0].toUpperCase(), t / 2, t / 2 + t * 0.02);
   }
   x.restore();
   return c.toDataURL('image/png');
@@ -215,6 +321,12 @@ export const PACKS = [
   { id: 'fluent-hoja', nombre: 'Hojas', coleccion: 'fluent', estilo: 'relleno', forma: 'hoja', desc: 'Iconos de Fluent en forma de hoja' },
   { id: 'flor-pastel', nombre: 'Flor pastel', coleccion: 'ph', estilo: 'relleno', forma: 'flor', desc: 'Suaves, en forma de flor', colores: { modo: 'claro', primario: '#F8BBD0', secundario: '#B3E5FC', acento: '#FFE082', superficie: '#FFFFFF', texto: '#3A2E39', sobrePrimario: '#5A3D55' } },
   { id: 'oro-negro', nombre: 'Oro y negro', coleccion: 'solar', estilo: 'linea', forma: 'circulo', desc: 'Elegantes, dorados sobre negro', colores: { modo: 'oscuro', primario: '#D4AF37', secundario: '#8C6D1F', acento: '#F5D76E', superficie: '#0B0B0B', texto: '#F5E7B2', sobrePrimario: '#111' } },
+  { id: 'solar-cristal', nombre: 'Escarcha', coleccion: 'solar', estilo: 'cristal', forma: 'squircle', desc: 'Cristal con dibujos rellenos de Solar' },
+  { id: 'gota-tabler', nombre: 'Gota', coleccion: 'tabler', estilo: 'relleno', forma: 'gota', desc: 'En forma de gota, muy limpios' },
+  { id: 'ph-libre', nombre: 'Solo silueta', coleccion: 'ph', estilo: 'relleno', forma: 'ninguna', desc: 'Dibujos rellenos sobre tu fondo' },
+  { id: 'fluent-linea', nombre: 'Línea hexagonal', coleccion: 'fluent', estilo: 'linea', forma: 'hexagono', desc: 'Contorno de color, dibujo fino' },
+  { id: 'cereza', nombre: 'Cereza', coleccion: 'solar', estilo: 'duo', forma: 'flor', desc: 'Rojos y rosas en dos tonos', colores: { modo: 'oscuro', primario: '#D81B60', secundario: '#8E24AA', acento: '#FF80AB', superficie: '#2A0F1C', texto: '#FFE4EE' } },
+  { id: 'oceano', nombre: 'Océano', coleccion: 'ph', estilo: 'duo', forma: 'circulo', desc: 'Azules y turquesas', colores: { modo: 'oscuro', primario: '#0288D1', secundario: '#00897B', acento: '#4DD0E1', superficie: '#06202B', texto: '#E0F7FA' } },
   { id: 'tintados', nombre: 'Los tuyos, teñidos', coleccion: 'ph', estilo: 'tintado', forma: 'squircle', desc: 'Cada app con su icono, en el color del tema' },
   { id: 'formas', nombre: 'Originales con forma', coleccion: 'ph', estilo: 'original', forma: 'circulo', desc: 'Los iconos de siempre, todos con la misma forma' },
 ];

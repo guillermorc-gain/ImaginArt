@@ -1,0 +1,978 @@
+[
+{
+"id": "navidad-jingle",
+"titulo": "Jingle Bells con campanas",
+"tipo": "llamada",
+"tags": "navidad christmas campanas bells jingle nieve invierno reyes",
+"duracion": 11.6,
+"autor": "ImaginArt"
+},
+{
+"id": "navidad-noche-paz",
+"titulo": "Noche de paz al arpa",
+"tipo": "llamada",
+"tags": "navidad christmas arpa harp paz nieve invierno",
+"duracion": 16.4,
+"autor": "ImaginArt"
+},
+{
+"id": "navidad-deck-halls",
+"titulo": "Deck the Halls en xilófono",
+"tipo": "llamada",
+"tags": "navidad christmas alegre xilofono fiesta",
+"duracion": 6.9,
+"autor": "ImaginArt"
+},
+{
+"id": "ano-nuevo-auld",
+"titulo": "Auld Lang Syne al piano",
+"tipo": "llamada",
+"tags": "ano nuevo nochevieja new year champagne piano celebration celebracion",
+"duracion": 18.7,
+"autor": "ImaginArt"
+},
+{
+"id": "elisa",
+"titulo": "Para Elisa",
+"tipo": "llamada",
+"tags": "piano clasica beethoven elegante amor romantico",
+"duracion": 12.4,
+"autor": "ImaginArt"
+},
+{
+"id": "canon",
+"titulo": "Canon de Pachelbel al arpa",
+"tipo": "llamada",
+"tags": "arpa harp boda amor romantico valentine clasica elegante primavera",
+"duracion": 16.2,
+"autor": "ImaginArt"
+},
+{
+"id": "oda-alegria",
+"titulo": "Oda a la alegría",
+"tipo": "llamada",
+"tags": "clasica beethoven alegre piano flauta europa",
+"duracion": 15.2,
+"autor": "ImaginArt"
+},
+{
+"id": "greensleeves",
+"titulo": "Greensleeves a la guitarra",
+"tipo": "llamada",
+"tags": "guitarra guitar medieval irlanda celta otono autumn bosque",
+"duracion": 11.2,
+"autor": "ImaginArt"
+},
+{
+"id": "gymnopedie",
+"titulo": "Gymnopédie n.º 1",
+"tipo": "llamada",
+"tags": "piano relajante calma minimalista suave lluvia rain noche luna",
+"duracion": 14.1,
+"autor": "ImaginArt"
+},
+{
+"id": "primavera",
+"titulo": "La primavera (Vivaldi)",
+"tipo": "llamada",
+"tags": "primavera spring flores flauta alegre pajaros clasica",
+"duracion": 7.5,
+"autor": "ImaginArt"
+},
+{
+"id": "marimba-tropical",
+"titulo": "Marimba tropical",
+"tipo": "llamada",
+"tags": "marimba verano summer playa beach tropical samba carnaval alegre",
+"duracion": 8.9,
+"autor": "ImaginArt"
+},
+{
+"id": "ocho-bits",
+"titulo": "Aventura de 8 bits",
+"tipo": "llamada",
+"tags": "8 bit bits retro arcade pixel videojuego juego game",
+"duracion": 7.4,
+"autor": "ImaginArt"
+},
+{
+"id": "espacio-nebulosa",
+"titulo": "Nebulosa",
+"tipo": "llamada",
+"tags": "espacio space galaxia estrellas laser sci-fi futurista synth neon cyberpunk",
+"duracion": 9.6,
+"autor": "ImaginArt"
+},
+{
+"id": "oriente-koto",
+"titulo": "Jardín de Kioto",
+"tipo": "llamada",
+"tags": "koto japon japan sakura china asia oriente gong cerezos",
+"duracion": 13.8,
+"autor": "ImaginArt"
+},
+{
+"id": "guitarra-espanola",
+"titulo": "Guitarra española",
+"tipo": "llamada",
+"tags": "guitarra flamenco spain espana feria sevilla mariachi arabe",
+"duracion": 8.4,
+"autor": "ImaginArt"
+},
+{
+"id": "misterio",
+"titulo": "Caja de música embrujada",
+"tipo": "llamada",
+"tags": "halloween terror spooky miedo muertos caja musica misterio noche",
+"duracion": 12.1,
+"autor": "ImaginArt"
+},
+{
+"id": "amanecer",
+"titulo": "Amanecer suave",
+"tipo": "alarma",
+"tags": "alarma despertar suave amanecer sunrise naturaleza calma piano",
+"duracion": 21.2,
+"autor": "ImaginArt"
+},
+{
+"id": "despertar-xilofono",
+"titulo": "Buenos días",
+"tipo": "alarma",
+"tags": "alarma despertar alegre xilofono verano",
+"duracion": 14.0,
+"autor": "ImaginArt"
+},
+{
+"id": "toque-cristal",
+"titulo": "Toque de cristal",
+"tipo": "notificacion",
+"tags": "minimalista cristal suave notificacion toque notificacion",
+"duracion": 2.1,
+"autor": "ImaginArt"
+},
+{
+"id": "gota",
+"titulo": "Gota de agua",
+"tipo": "notificacion",
+"tags": "agua lluvia rain ocean mar toque notificacion",
+"duracion": 1.6,
+"autor": "ImaginArt"
+},
+{
+"id": "campanilla",
+"titulo": "Campanilla",
+"tipo": "notificacion",
+"tags": "navidad bells campanas chime church toque notificacion",
+"duracion": 2.3,
+"autor": "ImaginArt"
+},
+{
+"id": "arpa-subida",
+"titulo": "Arpegio de arpa",
+"tipo": "notificacion",
+"tags": "arpa harp romantico amor primavera toque notificacion",
+"duracion": 2.0,
+"autor": "ImaginArt"
+},
+{
+"id": "arpa-bajada",
+"titulo": "Arpa al atardecer",
+"tipo": "notificacion",
+"tags": "arpa harp atardecer verano toque notificacion",
+"duracion": 2.1,
+"autor": "ImaginArt"
+},
+{
+"id": "marimba-doble",
+"titulo": "Marimba doble",
+"tipo": "notificacion",
+"tags": "marimba tropical playa verano toque notificacion",
+"duracion": 1.8,
+"autor": "ImaginArt"
+},
+{
+"id": "marimba-pop",
+"titulo": "Marimba pop",
+"tipo": "notificacion",
+"tags": "marimba alegre carnaval toque notificacion",
+"duracion": 1.8,
+"autor": "ImaginArt"
+},
+{
+"id": "moneda",
+"titulo": "Moneda de 8 bits",
+"tipo": "notificacion",
+"tags": "8 bit bits retro arcade juego game pixel toque notificacion",
+"duracion": 1.9,
+"autor": "ImaginArt"
+},
+{
+"id": "nivel",
+"titulo": "Nivel superado",
+"tipo": "notificacion",
+"tags": "8 bit bits retro arcade juego game pixel toque notificacion",
+"duracion": 2.5,
+"autor": "ImaginArt"
+},
+{
+"id": "piano-toque",
+"titulo": "Dos notas de piano",
+"tipo": "notificacion",
+"tags": "piano elegante minimalista clasica toque notificacion",
+"duracion": 1.8,
+"autor": "ImaginArt"
+},
+{
+"id": "piano-acorde",
+"titulo": "Acorde de piano",
+"tipo": "notificacion",
+"tags": "piano elegante calma toque notificacion",
+"duracion": 2.3,
+"autor": "ImaginArt"
+},
+{
+"id": "guitarra-toque",
+"titulo": "Armónico de guitarra",
+"tipo": "notificacion",
+"tags": "guitarra guitar flamenco otono toque notificacion",
+"duracion": 1.8,
+"autor": "ImaginArt"
+},
+{
+"id": "flauta-pajaro",
+"titulo": "Flauta y pájaro",
+"tipo": "notificacion",
+"tags": "flauta pajaros birds primavera irish bosque toque notificacion",
+"duracion": 2.6,
+"autor": "ImaginArt"
+},
+{
+"id": "xilo-saludo",
+"titulo": "Hola en xilófono",
+"tipo": "notificacion",
+"tags": "xilofono alegre despertar toque notificacion",
+"duracion": 2.0,
+"autor": "ImaginArt"
+},
+{
+"id": "campana-iglesia",
+"titulo": "Campana lejana",
+"tipo": "notificacion",
+"tags": "campana bells church semana santa reyes clock toque notificacion",
+"duracion": 2.4,
+"autor": "ImaginArt"
+},
+{
+"id": "espacio-pulso",
+"titulo": "Pulso espacial",
+"tipo": "notificacion",
+"tags": "espacio space laser sci-fi neon cyberpunk futurista toque notificacion",
+"duracion": 1.9,
+"autor": "ImaginArt"
+},
+{
+"id": "misterio-toque",
+"titulo": "Algo se acerca",
+"tipo": "notificacion",
+"tags": "halloween terror spooky miedo muertos toque notificacion",
+"duracion": 2.4,
+"autor": "ImaginArt"
+},
+{
+"id": "kioto-toque",
+"titulo": "Cuerda de Kioto",
+"tipo": "notificacion",
+"tags": "koto japon china oriente asia cerezos toque notificacion",
+"duracion": 2.1,
+"autor": "ImaginArt"
+},
+{
+"id": "olas",
+"titulo": "Olas del mar",
+"tipo": "llamada",
+"tags": "olas del mar ocean waves playa beach verano summer oceano naturaleza relajante",
+"duracion": 26.0,
+"autor": "ImaginArt"
+},
+{
+"id": "lluvia",
+"titulo": "Lluvia tranquila",
+"tipo": "llamada",
+"tags": "lluvia rain otono autumn naturaleza relajante tormenta",
+"duracion": 24.0,
+"autor": "ImaginArt"
+},
+{
+"id": "viento",
+"titulo": "Viento de invierno",
+"tipo": "llamada",
+"tags": "viento wind snow nieve invierno winter naturaleza",
+"duracion": 22.0,
+"autor": "ImaginArt"
+},
+{
+"id": "hoguera",
+"titulo": "Hoguera",
+"tipo": "llamada",
+"tags": "fuego fire crackling hoguera san juan chimenea navidad invierno",
+"duracion": 22.0,
+"autor": "ImaginArt"
+},
+{
+"id": "pajaros",
+"titulo": "Pájaros al amanecer",
+"tipo": "alarma",
+"tags": "pajaros birds singing primavera bosque naturaleza despertar",
+"duracion": 18.2,
+"autor": "ImaginArt"
+},
+{
+"id": "gong",
+"titulo": "Gong",
+"tipo": "notificacion",
+"tags": "gong china asia oriente ano nuevo chino",
+"duracion": 9.0,
+"autor": "ImaginArt"
+},
+{
+"id": "cascabeles",
+"titulo": "Cascabeles del trineo",
+"tipo": "notificacion",
+"tags": "cascabeles navidad christmas bells jingle reno nieve",
+"duracion": 4.5,
+"autor": "ImaginArt"
+},
+{
+"id": "android-ringtone-andromeda",
+"titulo": "Andromeda",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 3.0,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-aquila",
+"titulo": "Aquila",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 3.0,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-atria",
+"titulo": "Atria",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 13.5,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-bootes",
+"titulo": "Bootes",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 3.0,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-callisto",
+"titulo": "Callisto",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 14.2,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-carina",
+"titulo": "Carina",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 3.0,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-cassiopeia",
+"titulo": "Cassiopeia",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 3.5,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-centaurus",
+"titulo": "Centaurus",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 4.0,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-cygnus",
+"titulo": "Cygnus",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 4.0,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-dione",
+"titulo": "Dione",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 13.5,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-draco",
+"titulo": "Draco",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 4.0,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-ganymede",
+"titulo": "Ganymede",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 9.4,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-hydra",
+"titulo": "Hydra",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 5.0,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-luna",
+"titulo": "Luna",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 8.0,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-lyra",
+"titulo": "Lyra",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 4.2,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-machina",
+"titulo": "Machina",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 5.1,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-oberon",
+"titulo": "Oberon",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 6.9,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-orion",
+"titulo": "Orion",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 6.2,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-pegasus",
+"titulo": "Pegasus",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 9.6,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-perseus",
+"titulo": "Perseus",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 10.2,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-phobos",
+"titulo": "Phobos",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 7.2,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-pyxis",
+"titulo": "Pyxis",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 3.7,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-rigel",
+"titulo": "Rigel",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 3.4,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-sedna",
+"titulo": "Sedna",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 3.7,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-solarium",
+"titulo": "Solarium",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 8.9,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-themos",
+"titulo": "Themos",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 21.2,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-titania",
+"titulo": "Titania",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 21.2,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-triton",
+"titulo": "Triton",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 5.9,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-umbriel",
+"titulo": "Umbriel",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 7.0,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-ursaminor",
+"titulo": "Ursa Minor",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 12.8,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-ringtone-zeta",
+"titulo": "Zeta",
+"tipo": "llamada",
+"tags": "android clasico",
+"duracion": 6.6,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-adara",
+"titulo": "Adara",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 0.6,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-altair",
+"titulo": "Altair",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 1.2,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-antares",
+"titulo": "Antares",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 1.0,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-arcturus",
+"titulo": "Arcturus",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 1.0,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-argon",
+"titulo": "Argon",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 1.2,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-ariel",
+"titulo": "Ariel",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 0.6,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-bellatrix",
+"titulo": "Bellatrix",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 1.2,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-betelgeuse",
+"titulo": "Betelgeuse",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 1.2,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-capella",
+"titulo": "Capella",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 1.4,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-carme",
+"titulo": "Carme",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 1.2,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-ceres",
+"titulo": "Ceres",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 1.6,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-cetialpha",
+"titulo": "Ceti Alpha",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 2.9,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-cobalt",
+"titulo": "Cobalt",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 1.6,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-deneb",
+"titulo": "Deneb",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 1.2,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-elara",
+"titulo": "Elara",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 1.5,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-europa",
+"titulo": "Europa",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 1.4,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-helium",
+"titulo": "Helium",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 0.3,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-iapetus",
+"titulo": "Iapetus",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 1.3,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-io",
+"titulo": "Io",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 1.4,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-krypton",
+"titulo": "Krypton",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 0.7,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-mira",
+"titulo": "Mira",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 1.2,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-polaris",
+"titulo": "Polaris",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 2.4,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-pollux",
+"titulo": "Pollux",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 2.6,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-procyon",
+"titulo": "Procyon",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 2.6,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-proxima",
+"titulo": "Proxima",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 1.0,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-rhea",
+"titulo": "Rhea",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 2.1,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-salacia",
+"titulo": "Salacia",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 1.1,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-selenium",
+"titulo": "Selenium",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 1.0,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-spica",
+"titulo": "Spica",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 0.9,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-talitha",
+"titulo": "Talitha",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 1.1,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-tejat",
+"titulo": "Tejat",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 1.2,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-tethys",
+"titulo": "Tethys",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 0.8,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-titan",
+"titulo": "Titan",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 1.9,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-upsilon",
+"titulo": "Upsilon",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 1.6,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-vega",
+"titulo": "Vega",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 4.4,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-notification-xenon",
+"titulo": "Xenon",
+"tipo": "notificacion",
+"tags": "android clasico",
+"duracion": 2.0,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-alarm-argon",
+"titulo": "Argon",
+"tipo": "alarma",
+"tags": "android clasico",
+"duracion": 7.0,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-alarm-carbon",
+"titulo": "Carbon",
+"tipo": "alarma",
+"tags": "android clasico",
+"duracion": 6.0,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-alarm-cesium",
+"titulo": "Cesium",
+"tipo": "alarma",
+"tags": "android clasico",
+"duracion": 2.1,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-alarm-helium",
+"titulo": "Helium",
+"tipo": "alarma",
+"tags": "android clasico",
+"duracion": 8.8,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-alarm-krypton",
+"titulo": "Krypton",
+"tipo": "alarma",
+"tags": "android clasico",
+"duracion": 5.0,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-alarm-neon",
+"titulo": "Neon",
+"tipo": "alarma",
+"tags": "android clasico",
+"duracion": 20.4,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-alarm-osmium",
+"titulo": "Osmium",
+"tipo": "alarma",
+"tags": "android clasico",
+"duracion": 2.4,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-alarm-oxygen",
+"titulo": "Oxygen",
+"tipo": "alarma",
+"tags": "android clasico",
+"duracion": 2.1,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-alarm-platinum",
+"titulo": "Platinum",
+"tipo": "alarma",
+"tags": "android clasico",
+"duracion": 6.7,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-alarm-promethium",
+"titulo": "Promethium",
+"tipo": "alarma",
+"tags": "android clasico",
+"duracion": 6.7,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-alarm-scandium",
+"titulo": "Scandium",
+"tipo": "alarma",
+"tags": "android clasico",
+"duracion": 3.9,
+"autor": "Android (AOSP)"
+},
+{
+"id": "android-alarm-timing",
+"titulo": "Timing",
+"tipo": "alarma",
+"tags": "android clasico",
+"duracion": 3.9,
+"autor": "Android (AOSP)"
+}
+]

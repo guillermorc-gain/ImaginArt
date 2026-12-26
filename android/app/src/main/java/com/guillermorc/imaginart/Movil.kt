@@ -2,6 +2,7 @@ package com.guillermorc.imaginart
 
 import android.app.Activity
 import android.app.WallpaperManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -47,8 +48,21 @@ object Movil {
             .put("tiendaTemas", TIENDAS.firstOrNull { instalada(c, it) } ?: JSONObject.NULL)
     }
 
+    private fun activarInicio(c: Context, si: Boolean) = c.packageManager.setComponentEnabledSetting(ComponentName(c, InicioActivity::class.java),
+        if (si) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+
+    /**
+     * Volver a la pantalla de inicio que trae el móvil, sin pasar por los ajustes: ImaginArt deja de ofrecerse como
+     * pantalla de inicio y Android usa la otra (si hay varias, pregunta). Lo del escritorio de ImaginArt se guarda.
+     */
+    fun volverInicio(a: Activity) {
+        activarInicio(a, false)
+        a.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     /** La pantalla de Android para elegir la pantalla de inicio (ImaginArt o la del móvil). */
     fun elegirInicio(a: Activity) {
+        activarInicio(a, true)
         runCatching { a.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }.onFailure {
             runCatching { a.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }

@@ -124,7 +124,10 @@ export async function paletaDeImagen(dataUrl) {
   const p = paleta(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
   // Lo claro u oscura que es la foto en general (para la versión «fiel»)
   const media = p.reduce((s, q) => s + q.L * q.area, 0) / (p.reduce((s, q) => s + q.area, 0) || 1);
-  return { colores: p, luz: media, ancho: img.naturalWidth, alto: img.naturalHeight };
+  // Cuánto detalle tiene (0 a 1): un dibujo de colores planos da casi 0, una foto más de 0,5
+  const d = x.getImageData(0, 0, c.width, c.height).data; let cambian = 0; let n = 0;
+  for (let i = 0; i + 7 < d.length; i += 4) { n++; if (Math.abs(d[i] - d[i + 4]) + Math.abs(d[i + 1] - d[i + 5]) + Math.abs(d[i + 2] - d[i + 6]) > 3) cambian++; }
+  return { colores: p, luz: media, detalle: cambian / (n || 1), ancho: img.naturalWidth, alto: img.naturalHeight };
 }
 
 /** Los dos colores con más fuerza y tonos distintos (el principal y su pareja). */
@@ -161,16 +164,18 @@ export function cincoVersiones({ colores: p, luz = 0.5 }) {
     return { variante, nombre, descripcion, colores: c, filtro };
   };
   const oscura = luz < 0.55;
+  // Los fondos oscuros amarillos y verdosos se ven marrones y sucios: casi sin color
+  const cf = a.h > 45 && a.h < 150 ? 0.3 : 1;
   return [
     hecho('fiel', oscura ? 'oscuro' : 'claro', lch(fija(a.L, 0.45, 0.72), C, a.h), lch(fija(b.L, 0.45, 0.75), Math.max(0.06, b.C), b.h), lch(0.7, C, b.h),
-      oscura ? lch(0.17, 0.03, a.h) : lch(0.97, 0.012, a.h), oscura ? lch(0.23, 0.04, a.h) : lch(0.93, 0.025, a.h), null),
+      oscura ? lch(0.17, 0.03 * cf, a.h) : lch(0.97, 0.012, a.h), oscura ? lch(0.23, 0.04 * cf, a.h) : lch(0.93, 0.025, a.h), null),
     hecho('vivo', 'oscuro', lch(0.66, Math.min(0.3, C * 1.35), a.h), lch(0.7, Math.min(0.26, C * 1.2), b.h), lch(0.78, 0.2, comp),
-      lch(0.15, 0.05, a.h), lch(0.22, 0.07, a.h), { saturacion: 1.28, contraste: 1.08 }),
+      lch(0.15, 0.05 * cf, a.h), lch(0.22, 0.07 * cf, a.h), { saturacion: 1.28, contraste: 1.08 }),
     hecho('noche', 'oscuro', lch(0.76, C * 0.85, a.h), lch(0.7, 0.08, b.h), lch(0.82, 0.12, a.h), '#000000', lch(0.13, 0.02, a.h),
       { saturacion: 0.9, oscurecer: 0.38 }),
     hecho('pastel', 'claro', lch(0.66, C * 0.62, a.h), lch(0.74, 0.07, b.h), lch(0.7, 0.1, comp), lch(0.975, 0.015, a.h), lch(0.94, 0.03, a.h),
       { saturacion: 0.72, brillo: 1.1, contraste: 0.92 }),
-    hecho('duotono', 'oscuro', lch(0.75, C * 0.9, a.h), lch(0.6, 0.1, (a.h + 25) % 360), lch(0.85, 0.08, a.h), lch(0.12, 0.04, a.h), lch(0.19, 0.05, a.h),
+    hecho('duotono', 'oscuro', lch(0.75, C * 0.9, a.h), lch(0.6, 0.1, (a.h + 25) % 360), lch(0.85, 0.08, a.h), lch(0.12, 0.04 * cf, a.h), lch(0.19, 0.05 * cf, a.h),
       { duotono: [lch(0.16, 0.06, a.h), lch(0.86, Math.min(0.2, C), a.h)] }),
   ];
 }

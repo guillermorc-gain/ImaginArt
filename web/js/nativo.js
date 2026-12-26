@@ -125,6 +125,8 @@ export const abrirTemasMarca = () => (android ? llamar('abrirTemasMarca', {}, 80
 export const ajustesInicio = (ajustes) => avisarApp('ajustesInicio', { ajustes: JSON.stringify(ajustes) });
 /** Pide a Android elegir la pantalla de inicio (para usar la de ImaginArt o volver a la del móvil). */
 export const elegirInicio = () => avisarApp('elegirInicio');
+/** Vuelve, de un toque, a la pantalla de inicio que trae el móvil (lo del escritorio de ImaginArt se guarda). */
+export const volverInicio = () => (android ? llamar('volverInicio', {}, 15_000) : Promise.resolve({ ok: true }));
 
 /** Elige una foto del móvil: { id, url (local/…, para verla), ancho, alto, miniatura (data:) }. */
 export const elegirFoto = () => (android ? llamar('elegirFoto', {}, 600_000) : elegirFotoWeb());

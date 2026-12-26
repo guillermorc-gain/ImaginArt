@@ -18,6 +18,24 @@ const DIRECTAS = {
   coches: 'sports cars', 'año nuevo': 'new year fireworks', 'ano nuevo': 'new year fireworks', pascua: 'easter', carnaval: 'carnival', 'dia de muertos': 'day of the dead',
   'día de muertos': 'day of the dead', minimalista: 'minimalist', abstracto: 'abstract', neon: 'neon', neón: 'neon', espacio: 'space galaxy', futbol: 'football', fútbol: 'football',
 };
+// Para traducir palabra a palabra las frases que no están en Wikidata («gato negro en la nieve»)
+const PALABRAS = Object.fromEntries(`gato cat,gatos cats,perro dog,perros dogs,lobo wolf,lobos wolves,zorro fox,leon lion,tigre tiger,aguila eagle,buho owl,caballo horse,caballos horses,oso bear,
+ciervo deer,pajaro bird,pajaros birds,mariposa butterfly,ballena whale,delfin dolphin,serpiente snake,dragon dragon,unicornio unicorn,flor flower,flores flowers,rosa rose,rosas roses,arbol tree,arboles trees,
+hoja leaf,hojas leaves,bosque forest,selva jungle,montana mountain,montanas mountains,rio river,lago lake,mar sea,oceano ocean,playa beach,isla island,cascada waterfall,desierto desert,cielo sky,nubes clouds,
+niebla fog,lluvia rain,tormenta storm,nieve snow,nevado snowy,nevada snowy,hielo ice,fuego fire,agua water,luna moon,sol sun,estrellas stars,estrella star,noche night,atardecer sunset,amanecer sunrise,
+invierno winter,verano summer,otono autumn,primavera spring,navidad christmas,ciudad city,calle street,casa house,cabana cabin,castillo castle,puente bridge,faro lighthouse,templo temple,torre tower,
+tren train,barco boat,avion airplane,coche car,coches cars,moto motorcycle,motos motorcycles,camino road,paisaje landscape,paisajes landscapes,luces lights,luz light,velas candles,cafe coffee,libro book,libros books,
+rojo red,roja red,rojos red,rojas red,azul blue,azules blue,verde green,verdes green,negro black,negra black,blanco white,blanca white,dorado gold,oro gold,rosado pink,morado purple,naranja orange,amarillo yellow,
+antiguo vintage,futurista futuristic,oscuro dark,oscura dark,bonito beautiful,abstracto abstract,minimalista minimalist,neon neon,acuarela watercolor,guitarra guitar,musica music,futbol football,espacio space,galaxia galaxy`
+  .split(',').map((x) => x.trim().split(' ')));
+const VACIAS = new Set('de del la el los las un una unos unas en con y a al por para sobre bajo entre'.split(' '));
+const sinAcentos = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+/** Una frase, palabra a palabra: lo que no se conoce (nombres propios) se queda igual. */
+export function porPalabras(texto) {
+  const l = String(texto).split(/\s+/).filter(Boolean);
+  if (!l.some((w) => PALABRAS[sinAcentos(w)])) return texto;
+  return l.filter((w) => !VACIAS.has(sinAcentos(w))).map((w) => PALABRAS[sinAcentos(w)] || w).join(' ');
+}
 
 /**
  * { local (como lo escribiste), ingles, todos: [en cada idioma], entidad (Q…), descripcion, imagen (la foto oficial,
@@ -31,7 +49,7 @@ export async function traducir(texto, idioma = 'es') {
   if (c[k]) return c[k];
   const directa = DIRECTAS[t.toLowerCase()];
   if (directa) { c[k] = { local: t, ingles: directa, todos: [t, directa] }; guardar(); return c[k]; }
-  let res = { local: t, ingles: t, todos: [t] };
+  let res = { local: t, ingles: idioma === 'es' ? porPalabras(t) : t, todos: [t] };
   try {
     const s = await pedirJson(`https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&origin=*&type=item&limit=1&language=${idioma}&uselang=${idioma}&search=${encodeURIComponent(t)}`);
     const id = s.search?.[0]?.id;
@@ -42,7 +60,7 @@ export async function traducir(texto, idioma = 'es') {
       res = { local: t, ingles, todos: [...new Set([t, ...Object.values(etiquetas)])], entidad: id, descripcion: e?.descriptions?.[idioma]?.value || e?.descriptions?.en?.value || '', etiquetas };
       const archivo = e?.claims?.P18?.[0]?.mainsnak?.datavalue?.value;
       if (archivo) {
-        const d = await pedirJson(`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&titles=${encodeURIComponent(`File:${archivo}`)}&prop=imageinfo&iiprop=url|size|extmetadata&iiurlwidth=640&iiextmetadatafilter=Artist|LicenseShortName`);
+        const d = await pedirJson(`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&titles=${encodeURIComponent(`File:${archivo}`)}&prop=imageinfo&iiprop=url|size|extmetadata&iiurlwidth=500&iiextmetadatafilter=Artist|LicenseShortName`);
         const p = Object.values(d.query?.pages || {})[0]; const i = p?.imageinfo?.[0];
         if (i && i.width >= 1000) {
           res.imagen = { id: `cm-${p.pageid}`, url: i.url, vista: i.thumburl, ancho: i.width, alto: i.height, titulo: ingles, autor: String(i.extmetadata?.Artist?.value || '').replace(/<[^>]+>/g, '').slice(0, 80),
@@ -50,7 +68,7 @@ export async function traducir(texto, idioma = 'es') {
         }
       }
     }
-  } catch { /* sin conexión: lo escrito */ }
+  } catch { return res; /* sin conexión: lo escrito, y sin recordarlo, para traducirlo bien la próxima vez */ }
   c[k] = res; guardar();
   return res;
 }

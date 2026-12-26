@@ -14,10 +14,14 @@ versiones en pruebas y actualizarse desde la propia app. Se compila en tus Macs.
 - **Un tema de cualquier idea, en cualquier idioma**: «navidad», «san valentín», «Ferrari 812», «águila real»,
   «Weihnachten», «桜»… Wikidata lo traduce a 16 idiomas y da su foto «oficial», y se busca a la vez en todas las páginas.
   Salen primero las fotos que mejor quedan en tu pantalla (resolución, forma vertical y las «destacadas» de Wikimedia).
+- **Lo ves y lo oyes antes de aplicarlo**: la pantalla de inicio y la de bloqueo a la vez, una muestra de la letra, de los
+  iconos con tus apps y de los colores, y los sonidos (▶ para oírlos, 🔀 para cambiarlos): se pone el mismo que oyes.
 - **Eliges qué cambiar**: al aplicar un tema puedes dejar sin cambiar el fondo, los colores, los iconos, la letra o el
-  sonido; y el fondo, solo en inicio, solo en bloqueo o en los dos.
+  notificación, el tono o la alarma; y el fondo, solo en inicio, solo en bloqueo o en los dos.
 - **Secciones**: Inicio (eventos, creados para ti, galería e inspiración), Crear (desde foto, desde idea o
   personalizado: tú eliges cada color, colección de iconos, estilo, forma, letra y sonido), Fondos, Iconos, Letras y Sonidos.
+- **Nada se mueve ni se quita solo**: aplicar un tema no toca dónde están tus apps ni tus widgets. Los iconos se pueden
+  poner en el escritorio, en el cajón de aplicaciones o en los dos.
 - **Siempre puedes volver a lo original**: el fondo (el que tenías, si Android deja guardarlo, o el de fábrica), los
   iconos, la letra, los colores y los sonidos. Por separado o todo a la vez.
 - **Se retroalimenta y crea temas sola** (una vez al día): para los próximos eventos de todo el mundo (Navidad,
@@ -31,6 +35,13 @@ versiones en pruebas y actualizarse desde la propia app. Se compila en tus Macs.
 - **Por marca y modelo**: sabe qué deja cambiar cada capa (One UI, HyperOS, EMUI, ColorOS, OxygenOS, Pixel…) y lo abre
   (tienda de temas, letra del sistema). El fondo se recorta y escala a la resolución exacta de la pantalla.
 - **«Compartir › ImaginArt»** desde la galería o el navegador: un tema de esa foto o de ese texto.
+
+### La pantalla de inicio de ImaginArt
+
+Escritorio con páginas, widgets, barra de abajo y cajón de aplicaciones (deslizando hacia arriba). Todo se añade, mueve y
+quita manteniendo pulsado; lo que hay puesto se guarda aparte del tema (`Escritorio` en `InicioActivity.kt`). **«Volver al
+inicio de mi móvil»** (en Inicio, en Iconos, en Ajustes y al final del cajón) vuelve de un toque a la que trae el móvil, que
+está como se dejó. Android no deja a una app leer ni copiar los widgets de otra pantalla de inicio.
 
 ### Cómo cambia cada cosa en Android
 
@@ -49,6 +60,10 @@ Wallhaven (fondos hasta 8K), Wikimedia Commons, Openverse (Flickr, museos, NASA�
 Art Institute of Chicago, Cleveland Museum of Art, Wikidata (idiomas), Iconify (200.000 iconos), Fontsource y Google
 Fonts (1.700 letras) y audio de Openverse y Wikimedia.
 
+Dentro de la app (sin conexión): `web/iconos.json` (1.280 iconos de Phosphor, Material Design Icons, Tabler, Remix, Lucide,
+Fluent, Solar —CC BY 4.0, 480 Design— y Simple Icons, sacados de Iconify) y `web/sonidos/` (122 sonidos: 43 de ImaginArt,
+hechos con muestras de tonejs-instruments —CC BY 3.0—, y 79 de Android —AOSP, Apache 2.0—).
+
 ## Dónde se guarda en la nube (gratis aunque haya muchos temas)
 
 - **Firestore** del proyecto de Manager Dev: solo el tema (unos 2 KB): `imaginArtGaleria/{tema}` (la galería) e
@@ -62,7 +77,7 @@ Fonts (1.700 letras) y audio de Openverse y Wikimedia.
 
 | Carpeta | Qué hay |
 |---|---|
-| `web/` | La pantalla (HTML + JS sin compilar). `color.js` (paleta y 5 versiones), `creador.js` (temas, lo aprendido y crear sola), `fuentes.js` e `idiomas.js` (páginas de contenido), `eventos.js`, `iconos.js` (packs), `marcas.js`, `galeria.js` (nube) y `app.js`. |
+| `web/` | La pantalla (HTML + JS sin compilar). `color.js` (paleta y 5 versiones), `creador.js` (temas, lo aprendido y crear sola), `fuentes.js` e `idiomas.js` (páginas de contenido), `eventos.js`, `ideas.js` (escenas concretas para cada tema), `iconos.js` (packs), `marcas.js`, `galeria.js` (nube) y `app.js`. |
 | `android/` | App Kotlin: WebView con `web/` dentro de la APK y lo nativo: entrar con Google (Credential Manager, o el navegador), fondos, sonidos, iconos y accesos directos, letras, la pantalla de inicio de ImaginArt (`InicioActivity`) y el actualizador. Paquete `com.guillermorc.imaginart`. |
 | `.github/workflows/` | `publicar.yml` compila la APK en tus Macs (`mis-macs`) y la publica en Releases (v1.N, en pruebas). `claude.yml` para los encargos a Claude Code. |
 
