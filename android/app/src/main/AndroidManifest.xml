@@ -9,8 +9,10 @@
     <uses-permission android:name="android.permission.SET_WALLPAPER_HINTS" />
     <!-- Cambiar el tono de llamada, de notificación y la alarma (Android lo pide al usuario una vez) -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
-    <!-- Guardar una copia del fondo original para poder volver a él (en Android 12 o menos) -->
+    <!-- Guardar una copia del fondo que tienes antes de cambiarlo, para poder volver a él. Desde Android 13 solo se puede
+         leer con «Acceso a todos los archivos»: ImaginArt no lo usa para nada más, y se puede decir que no -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Actualizar ImaginArt desde dentro de la app -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />

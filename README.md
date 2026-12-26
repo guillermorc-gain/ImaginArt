@@ -14,16 +14,23 @@ versiones en pruebas y actualizarse desde la propia app. Se compila en tus Macs.
 - **Un tema de cualquier idea, en cualquier idioma**: «navidad», «san valentín», «Ferrari 812», «águila real»,
   «Weihnachten», «桜»… Wikidata lo traduce a 16 idiomas y da su foto «oficial», y se busca a la vez en todas las páginas.
   Salen primero las fotos que mejor quedan en tu pantalla (resolución, forma vertical y las «destacadas» de Wikimedia).
-- **Lo ves y lo oyes antes de aplicarlo**: la pantalla de inicio y la de bloqueo a la vez, una muestra de la letra, de los
-  iconos con tus apps y de los colores, y los sonidos (▶ para oírlos, 🔀 para cambiarlos): se pone el mismo que oyes.
+- **Todo va con el tema**: 39 temas (Navidad, Halloween, gatos, coches…, en `web/js/motivos.js`) tienen sus dibujos, sus
+  formas de icono, su reloj y sus sonidos. Lo demás busca dibujos de lo que has escrito.
+- **Lo ves y lo oyes antes de aplicarlo**: móviles con la pantalla de inicio, la de bloqueo y el cajón, tal como quedarán
+  (al tocarlos, a pantalla completa), y los sonidos (▶ para oírlos, 🔀 para cambiarlos).
+- **Lo cambias todo sin salir del tema**: colores, reloj (11 estilos), letra, iconos (dibujos, forma, estilo), dónde están
+  las apps, foto y sonidos. Lo que cambias va a las 5 versiones, y el tema de la galería no se toca: es una copia.
+- **Anime, solo si lo pides**: «navidad» da fotos de Navidad; «navidad anime», dibujos.
 - **Eliges qué cambiar**: al aplicar un tema puedes dejar sin cambiar el fondo, los colores, los iconos, la letra o el
   notificación, el tono o la alarma; y el fondo, solo en inicio, solo en bloqueo o en los dos.
 - **Secciones**: Inicio (eventos, creados para ti, galería e inspiración), Crear (desde foto, desde idea o
   personalizado: tú eliges cada color, colección de iconos, estilo, forma, letra y sonido), Fondos, Iconos, Letras y Sonidos.
-- **Nada se mueve ni se quita solo**: aplicar un tema no toca dónde están tus apps ni tus widgets. Los iconos se pueden
-  poner en el escritorio, en el cajón de aplicaciones o en los dos.
-- **Siempre puedes volver a lo original**: el fondo (el que tenías, si Android deja guardarlo, o el de fábrica), los
-  iconos, la letra, los colores y los sonidos. Por separado o todo a la vez.
+- **Nada se mueve ni se quita solo**: aplicar un tema no toca dónde están tus apps ni tus widgets. Las apps
+  pueden estar todas en el escritorio (como en un iPhone), escondidas en el cajón o en los dos; cada forma guarda su propio
+  escritorio.
+- **Siempre puedes volver a como lo tenías**: antes de cambiar el fondo se guarda el que hay. Desde Android 13 leerlo pide
+  «Acceso a todos los archivos» (`MANAGE_EXTERNAL_STORAGE`, solo para eso); sin él, eliges tú la foto. El de fábrica solo se
+  pone si lo pides. También los iconos, la letra, los colores y los sonidos, por separado o todo a la vez.
 - **Se retroalimenta y crea temas sola** (una vez al día): para los próximos eventos de todo el mundo (Navidad,
   Año Nuevo chino, San Valentín, Ramadán, Holi, Diwali, Halloween, Día de Muertos… 34 en `web/js/eventos.js`), con lo
   que más te gusta (aprende de lo que buscas, ves, guardas y aplicas) y con lo que más se aplica en la galería. Los
@@ -61,7 +68,8 @@ Art Institute of Chicago, Cleveland Museum of Art, Wikidata (idiomas), Iconify (
 Fonts (1.700 letras) y audio de Openverse y Wikimedia.
 
 Dentro de la app (sin conexión): `web/iconos.json` (1.280 iconos de Phosphor, Material Design Icons, Tabler, Remix, Lucide,
-Fluent, Solar —CC BY 4.0, 480 Design— y Simple Icons, sacados de Iconify) y `web/sonidos/` (122 sonidos: 43 de ImaginArt,
+Fluent, Solar —CC BY 4.0, 480 Design— y Simple Icons, sacados de Iconify), `web/motivos.json` (404 dibujos de Fluent Emoji, de
+Microsoft —MIT—; se hace con `herramientas/motivos.mjs`) y `web/sonidos/` (181 sonidos: 102 de ImaginArt,
 hechos con muestras de tonejs-instruments —CC BY 3.0—, y 79 de Android —AOSP, Apache 2.0—).
 
 ## Dónde se guarda en la nube (gratis aunque haya muchos temas)
@@ -77,7 +85,7 @@ hechos con muestras de tonejs-instruments —CC BY 3.0—, y 79 de Android —AO
 
 | Carpeta | Qué hay |
 |---|---|
-| `web/` | La pantalla (HTML + JS sin compilar). `color.js` (paleta y 5 versiones), `creador.js` (temas, lo aprendido y crear sola), `fuentes.js` e `idiomas.js` (páginas de contenido), `eventos.js`, `ideas.js` (escenas concretas para cada tema), `iconos.js` (packs), `marcas.js`, `galeria.js` (nube) y `app.js`. |
+| `web/` | La pantalla (HTML + JS sin compilar). `color.js` (paleta y 5 versiones), `creador.js` (temas, lo aprendido y crear sola), `fuentes.js` e `idiomas.js` (páginas de contenido), `eventos.js`, `ideas.js` (escenas concretas para cada tema), `iconos.js` (packs), `motivos.js` (dibujos de cada tema), `reloj.js` (relojes; en el móvil los pinta `Reloj.kt`), `marcas.js`, `galeria.js` (nube) y `app.js`. |
 | `android/` | App Kotlin: WebView con `web/` dentro de la APK y lo nativo: entrar con Google (Credential Manager, o el navegador), fondos, sonidos, iconos y accesos directos, letras, la pantalla de inicio de ImaginArt (`InicioActivity`) y el actualizador. Paquete `com.guillermorc.imaginart`. |
 | `.github/workflows/` | `publicar.yml` compila la APK en tus Macs (`mis-macs`) y la publica en Releases (v1.N, en pruebas). `claude.yml` para los encargos a Claude Code. |
 

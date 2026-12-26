@@ -48,9 +48,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import org.json.JSONArray
 import org.json.JSONObject
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
@@ -79,24 +76,30 @@ data class Pieza(val tipo: String, val paquete: String, val actividad: String, v
 /**
  * Lo que hay en el escritorio y en la barra de abajo. Se guarda aparte de los ajustes del tema: aplicar un tema, unos
  * iconos o una letra no lo toca nunca. Solo cambia cuando la persona añade, mueve o quita algo.
+ * Hay uno por cada forma de tener las apps (modo: 'escritorio' todas a la vista, 'cajon' escondidas, 'ambos'), cada uno
+ * con lo suyo: al pasar de una a otra y volver, todo sigue donde estaba.
  */
-class Escritorio(private val c: Context) {
+class Escritorio(private val c: Context, val modo: String) {
     val piezas = mutableListOf<Pieza>()
     val dock = mutableListOf<Pieza>()
     var paginas = 1
     private val prefs = c.getSharedPreferences("escritorio", Context.MODE_PRIVATE)
-    val nuevo get() = !prefs.contains("datos")
+    private val clave = if (modo == "ambos") "datos" else "datos_$modo"
+    /** Con todas las apps en el escritorio: las que la persona ha quitado (no se vuelven a poner solas). */
+    val ocultas = mutableSetOf<String>()
+    val nuevo get() = !prefs.contains(clave)
 
     init {
         runCatching {
-            val d = JSONObject(prefs.getString("datos", null) ?: "{}")
+            val d = JSONObject(prefs.getString(clave, null) ?: "{}")
+            d.optJSONArray("ocultas")?.let { l -> for (i in 0 until l.length()) ocultas += l.getString(i) }
             d.optJSONArray("piezas")?.let { l -> for (i in 0 until l.length()) piezas += Pieza.de(l.getJSONObject(i)) }
             d.optJSONArray("dock")?.let { l -> for (i in 0 until l.length()) dock += Pieza.de(l.getJSONObject(i)) }
             paginas = max(d.optInt("paginas", 1), (piezas.maxOfOrNull { it.pagina } ?: 0) + 1)
         }
     }
 
-    fun guardar() = prefs.edit().putString("datos", JSONObject().put("paginas", paginas)
+    fun guardar() = prefs.edit().putString(clave, JSONObject().put("paginas", paginas).put("ocultas", JSONArray(ocultas.toList()))
         .put("piezas", JSONArray().also { l -> piezas.forEach { l.put(it.json()) } })
         .put("dock", JSONArray().also { l -> dock.forEach { l.put(it.json()) } }).toString()).apply()
 
@@ -109,13 +112,13 @@ class Escritorio(private val c: Context) {
         paginas++
         return Triple(paginas - 1, 0, 0)
     }
-    companion object { const val FILAS = 6; const val DOCK = 5 }
+    companion object { const val FILAS = 6; const val DOCK = 5; val MODOS = listOf("ambos", "cajon", "escritorio") }
 }
 
 /**
  * La pantalla de inicio de ImaginArt: un escritorio con páginas (apps y widgets donde los ponga la persona), la barra
- * de abajo y el cajón con todas las apps (deslizando hacia arriba). Los iconos del pack se ven en el escritorio, en el
- * cajón o en los dos, según se elija. Nada se mueve ni se quita solo: se hace manteniendo pulsado. Se elige en
+ * de abajo y el cajón con todas las apps (deslizando hacia arriba). La persona elige dónde están las apps: todas en el
+ * escritorio, como en un iPhone; escondidas en el cajón; o las suyas en el escritorio y todas en el cajón. Nada se mueve ni se quita solo: se hace manteniendo pulsado. Se elige en
  * Ajustes › Aplicaciones › Pantalla de inicio (y se quita igual).
  */
 class InicioActivity : Activity() {
@@ -131,8 +134,7 @@ class InicioActivity : Activity() {
     private lateinit var raiz: Raiz
     private lateinit var casa: LinearLayout
     private lateinit var cabecera: LinearLayout
-    private lateinit var reloj: TextView
-    private lateinit var fecha: TextView
+    private lateinit var reloj: Reloj
     private lateinit var paginas: Paginas
     private lateinit var tira: LinearLayout
     private lateinit var puntos: TextView
@@ -150,7 +152,6 @@ class InicioActivity : Activity() {
     private var columnas = 4
     private var nombres = true
     private var tamano = 1.0
-    private var iconosEn = "ambos"
     private var moviendo: Pieza? = null
     private var alElegir: ((App) -> Unit)? = null // el cajón abierto para elegir una app (escritorio o barra)
     private var widgetPendiente = -1
@@ -165,9 +166,10 @@ class InicioActivity : Activity() {
             // Se quita del escritorio solo si la persona ha desinstalado la app (no al actualizarse)
             if (i.action == Intent.ACTION_PACKAGE_REMOVED && !i.getBooleanExtra(Intent.EXTRA_REPLACING, false)) {
                 val p = i.data?.schemeSpecificPart
+                for (m in Escritorio.MODOS) if (m != escritorio.modo) Escritorio(this@InicioActivity, m).apply { if (!nuevo) { piezas.removeAll { it.paquete == p && it.tipo == "app" }; dock.removeAll { it.paquete == p }; guardar() } }
                 escritorio.piezas.removeAll { it.paquete == p && it.tipo == "app" }; escritorio.dock.removeAll { it.paquete == p }; escritorio.guardar()
             }
-            cargarApps(); pintar()
+            cargarApps(); completar(); pintar()
         }
     }
 
@@ -179,7 +181,7 @@ class InicioActivity : Activity() {
             if (e.actionMasked == MotionEvent.ACTION_DOWN) { x0 = e.x; y0 = e.y }
             if (e.actionMasked != MotionEvent.ACTION_MOVE || moviendo != null) return false
             val dy = e.y - y0; if (abs(dy) < margen || abs(dy) < 2 * abs(e.x - x0)) return false
-            if (cajon.visibility != View.VISIBLE) { if (dy < 0) { abrirCajon(); return true } }
+            if (cajon.visibility != View.VISIBLE) { if (dy < 0 && escritorio.modo != "escritorio") { abrirCajon(); return true } }
             else if (dy > 0 && !rejilla.canScrollVertically(-1)) { cerrarCajon(); return true }
             return false
         }
@@ -212,16 +214,14 @@ class InicioActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        escritorio = Escritorio(this)
+        escritorio = Escritorio(this, modoElegido())
         gestor = AppWidgetManager.getInstance(this)
         host = AppWidgetHost(applicationContext, HOST)
         widgetPendiente = savedInstanceState?.getInt("widget", -1) ?: -1
         val m = px(16)
 
-        reloj = TextView(this).apply { textSize = 60f; gravity = Gravity.CENTER; setShadowLayer(12f, 0f, 2f, 0x66000000)
-            setOnClickListener { runCatching { startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS)) } } }
-        fecha = TextView(this).apply { textSize = 15f; gravity = Gravity.CENTER; setShadowLayer(8f, 0f, 1f, 0x66000000) }
-        cabecera = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, px(20), 0, px(8)); addView(reloj, LinearLayout.LayoutParams(-1, -2)); addView(fecha, LinearLayout.LayoutParams(-1, -2))
+        reloj = Reloj(this).apply { setOnClickListener { runCatching { startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS)) } }; setOnLongClickListener { menuEscritorio(this); true } }
+        cabecera = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(reloj, LinearLayout.LayoutParams(-1, -2))
             setOnLongClickListener { menuEscritorio(this); true } }
         tira = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         paginas = Paginas(this).apply { addView(tira, FrameLayout.LayoutParams(-2, -1)) }
@@ -269,7 +269,7 @@ class InicioActivity : Activity() {
         registerReceiver(cambios, IntentFilter().apply { addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REMOVED); addAction(Intent.ACTION_PACKAGE_CHANGED); addDataScheme("package") })
         leerAjustes(); visto = Inicio.cambio(this)
         cargarApps()
-        if (escritorio.nuevo) sembrar()
+        if (escritorio.nuevo) sembrar(); completar()
         pintar()
     }
 
@@ -280,7 +280,7 @@ class InicioActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (Inicio.cambio(this) != visto) { visto = Inicio.cambio(this); leerAjustes(); iconos.clear(); filtrar(); pintar() }
+        if (Inicio.cambio(this) != visto) { visto = Inicio.cambio(this); leerAjustes(); cambiarModo(); iconos.clear(); filtrar(); pintar() }
         actualizarHora()
     }
 
@@ -292,8 +292,7 @@ class InicioActivity : Activity() {
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); cerrarCajon(); terminarMover(); paginas.ir(0) }
 
     private fun actualizarHora() {
-        reloj.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
-        fecha.text = SimpleDateFormat("EEEE, d 'de' MMMM", Locale.getDefault()).format(Date()).replaceFirstChar { it.uppercase() }
+        reloj.actualizar()
         reloj.removeCallbacks(tic); reloj.postDelayed(tic, 60_000 - System.currentTimeMillis() % 60_000)
     }
     private val tic = Runnable { actualizarHora() }
@@ -310,8 +309,11 @@ class InicioActivity : Activity() {
         columnas = a.optInt("columnas", 4).coerceIn(3, 7)
         nombres = a.optBoolean("nombres", true)
         tamano = a.optDouble("tamano", 1.0).coerceIn(0.7, 1.5)
-        iconosEn = a.optString("iconosEn", "ambos")
-        for (t in listOf(reloj, fecha)) { t.setTextColor(colorTexto); t.typeface = letra ?: Typeface.create("sans-serif-light", Typeface.NORMAL) }
+        val modo = modoElegido()
+        reloj.estilo = a.optString("relojEstilo", "lineas"); reloj.letra = letra; reloj.escala = if (modo == "escritorio") 0.62f else 1f
+        reloj.color = runCatching { Color.parseColor(a.optString("relojColor")) }.getOrDefault(Color.WHITE)
+        reloj.adorno = a.optString("relojAdorno").takeIf { it.startsWith("data:") }?.let { Iconos.deDataUrl(it) }
+        cabecera.setPadding(0, px(if (modo == "escritorio") 10 else if (modo == "cajon") 72 else 24), 0, px(8)); reloj.actualizar()
         cabecera.visibility = if (a.optBoolean("reloj", true)) View.VISIBLE else View.GONE
         puntos.setTextColor(colorTexto)
         buscar.setTextColor(colorTexto); buscar.setHintTextColor((colorTexto and 0x00FFFFFF) or 0x99000000.toInt()); buscar.typeface = letraNombres
@@ -331,14 +333,36 @@ class InicioActivity : Activity() {
 
     /** La primera vez: teléfono, mensajes, navegador y cámara abajo, y unas pocas apps en el escritorio. Después, solo lo que ponga la persona. */
     private fun sembrar() {
+        // Si ya había otro escritorio, se empieza con su barra y sus widgets (y sus apps, si van todas a la vista)
+        val otro = Escritorio(this, "ambos")
+        if (escritorio.modo != "ambos" && !otro.nuevo) {
+            escritorio.dock += otro.dock.map { it.copy() }
+            escritorio.piezas += otro.piezas.filter { it.tipo == "widget" || escritorio.modo == "escritorio" }.map { it.copy() }
+            escritorio.paginas = max(1, (escritorio.piezas.maxOfOrNull { it.pagina } ?: 0) + 1); escritorio.guardar(); return
+        }
         fun deIntent(i: Intent) = i.resolveActivity(packageManager)?.packageName
         val abajo = listOf(deIntent(Intent(Intent.ACTION_DIAL)), runCatching { Telephony.Sms.getDefaultSmsPackage(this) }.getOrNull(),
             deIntent(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))), deIntent(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)))
             .mapNotNull { p -> apps.find { it.paquete == p } }.distinct()
         abajo.forEach { escritorio.dock += pieza(it) }
+        if (escritorio.modo != "ambos") { escritorio.guardar(); return } // limpio, o las pone completar()
         val arriba = listOf("com.whatsapp", "com.google.android.apps.photos", "com.google.android.youtube", "com.google.android.apps.maps", "com.google.android.gm", "com.android.vending", "com.android.settings", packageName)
             .mapNotNull { p -> apps.find { it.paquete == p } }.filter { it !in abajo }
         arriba.forEachIndexed { i, a -> escritorio.piezas += pieza(a).apply { x = i % columnas; y = Escritorio.FILAS - ceil(arriba.size / columnas.toDouble()).toInt() + i / columnas } }
+        escritorio.guardar()
+    }
+    private fun modoElegido() = Inicio.ajustes(this).optString("modo").takeIf { it in Escritorio.MODOS } ?: "ambos"
+    /** Otra forma de tener las apps: se pone su escritorio, tal como se dejó. El que había se queda guardado. */
+    private fun cambiarModo() {
+        val m = modoElegido(); if (m == escritorio.modo) return
+        terminarMover(); escritorio = Escritorio(this, m); if (escritorio.nuevo) sembrar(); completar(); paginas.ir(0, suave = false)
+    }
+    /** Con todas las apps en el escritorio, las que falten (recién instaladas) van al primer hueco. Lo que hay no se mueve. */
+    private fun completar() {
+        if (escritorio.modo != "escritorio") return
+        val puestas = (escritorio.piezas.filter { it.tipo == "app" } + escritorio.dock).map { it.paquete }.toSet() + escritorio.ocultas
+        val faltan = apps.filter { it.paquete !in puestas }; if (faltan.isEmpty()) return
+        for (a in faltan) { val (p, x, y) = escritorio.hueco(0, 1, 1, cols); escritorio.piezas += pieza(a).apply { pagina = p; this.x = x; this.y = y } }
         escritorio.guardar()
     }
     private fun pieza(a: App) = Pieza("app", a.paquete, a.actividad, a.nombre, -1, 0, 0, 0, 1, 1)
@@ -352,7 +376,7 @@ class InicioActivity : Activity() {
 
     private fun pintar() { pintarEscritorio(); pintarDock(); (rejilla.adapter as? BaseAdapter)?.notifyDataSetChanged() }
 
-    private fun pintarPuntos() { puntos.text = "⌃\n" + (0 until escritorio.paginas).joinToString(" ") { if (it == paginas.actual) "●" else "○" } }
+    private fun pintarPuntos() { puntos.text = (if (escritorio.modo == "escritorio") "⌕  " else "⌃\n") + (0 until escritorio.paginas).joinToString(" ") { if (it == paginas.actual) "●" else "○" } }
 
     @SuppressLint("ClickableViewAccessibility")
     private fun pintarEscritorio() {
@@ -384,7 +408,7 @@ class InicioActivity : Activity() {
 
     private fun vistaApp(z: Pieza, alto: Int): View {
         val a = app(z)
-        val v = celda(a ?: App(z.paquete, z.actividad, z.nombre), enEscritorio = true, maximo = alto - (if (nombres) px(22) else px(4)))
+        val v = celda(a ?: App(z.paquete, z.actividad, z.nombre), maximo = alto - (if (nombres) px(22) else px(4)))
         v.gravity = Gravity.CENTER
         if (a == null) v.alpha = 0.4f // no está instalada ahora: se le guarda el sitio
         v.setOnClickListener { if (moviendo != null) decir("Ese sitio está ocupado") else if (a != null) abrir(a) else decir("${z.nombre} no está instalada") }
@@ -431,7 +455,7 @@ class InicioActivity : Activity() {
         dock.removeAllViews()
         escritorio.dock.forEach { z ->
             val a = app(z) ?: App(z.paquete, z.actividad, z.nombre)
-            dock.addView(celda(a, enEscritorio = true, sinNombre = true).apply {
+            dock.addView(celda(a, sinNombre = true).apply {
                 if (app(z) == null) alpha = 0.4f
                 setOnClickListener { abrir(a) }; setOnLongClickListener { menuDock(this, z); true }
             }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -439,20 +463,16 @@ class InicioActivity : Activity() {
         if (escritorio.dock.isEmpty()) dock.addView(TextView(this).apply { text = "＋ Añadir apps"; setTextColor(colorTexto); gravity = Gravity.CENTER; setPadding(0, px(14), 0, px(14)); setOnClickListener { anadirAlDock() } }, LinearLayout.LayoutParams(-1, -2))
     }
 
-    /** El icono de una app: el del pack si se ha elegido para ese sitio (escritorio o cajón), o el suyo. */
-    private fun icono(a: App, enEscritorio: Boolean): Bitmap? {
-        val delPack = iconosEn == "ambos" || iconosEn == (if (enEscritorio) "escritorio" else "cajon")
-        return iconos.getOrPut("$delPack|${a.paquete}") {
-            (if (delPack) Iconos.icono(this, a.paquete) else null)
-                ?: runCatching { Iconos.aBitmap(packageManager.getActivityIcon(ComponentName(a.paquete, a.actividad)), px(96)) }.getOrNull()
-        }
+    /** El icono de una app: el del pack o, si no tiene, el suyo. */
+    private fun icono(a: App): Bitmap? = iconos.getOrPut(a.paquete) {
+        Iconos.icono(this, a.paquete) ?: runCatching { Iconos.aBitmap(packageManager.getActivityIcon(ComponentName(a.paquete, a.actividad)), px(96)) }.getOrNull()
     }
 
-    private fun celda(a: App, enEscritorio: Boolean, sinNombre: Boolean = false, maximo: Int = Int.MAX_VALUE): LinearLayout {
+    private fun celda(a: App, sinNombre: Boolean = false, maximo: Int = Int.MAX_VALUE): LinearLayout {
         val t = min((54 * dp * tamano).toInt(), max(px(28), maximo))
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; contentDescription = a.nombre
-            addView(ImageView(context).apply { setImageBitmap(icono(a, enEscritorio)); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(t, t))
+            addView(ImageView(context).apply { setImageBitmap(icono(a)); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(t, t))
             if (nombres && !sinNombre) addView(TextView(context).apply {
                 text = a.nombre; textSize = 12f; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; gravity = Gravity.CENTER
                 setTextColor(colorTexto); typeface = letraNombres; setShadowLayer(6f, 0f, 1f, if (colorTexto == Color.WHITE) 0xAA000000.toInt() else 0)
@@ -465,7 +485,7 @@ class InicioActivity : Activity() {
         override fun getCount() = filtradas.size
         override fun getItem(p: Int) = filtradas[p]
         override fun getItemId(p: Int) = p.toLong()
-        override fun getView(p: Int, v: View?, g: ViewGroup?): View = celda(filtradas[p], enEscritorio = false)
+        override fun getView(p: Int, v: View?, g: ViewGroup?): View = celda(filtradas[p])
     }
 
     // ---------- Cajón ----------
@@ -508,6 +528,7 @@ class InicioActivity : Activity() {
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("¿Volver al inicio de tu móvil?")
             .setMessage("La encontrarás tal como la dejaste. Lo que tienes en esta también se guarda, por si vuelves.")
             .setPositiveButton("Volver") { _, _ -> runCatching { Movil.volverInicio(this) }.onFailure { runCatching { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) } } }
+            .setNeutralButton("Todo como lo tenía antes") { _, _ -> startActivity(Intent(this, MainActivity::class.java).putExtra("ir", "volver").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             .setNegativeButton("Cancelar", null).show()
     }
 
@@ -515,7 +536,11 @@ class InicioActivity : Activity() {
         val ops = mutableListOf<Pair<String, () -> Unit>>("Mover" to { empezarMover(z) })
         if (z.tipo == "widget") ops += "Cambiar tamaño" to { tamanoWidget(z) }
         ops += (if (z.tipo == "widget") "Quitar el widget" else "Quitar del escritorio") to {
-            escritorio.piezas.remove(z); if (z.tipo == "widget") host.deleteAppWidgetId(z.widget); escritorio.guardar(); pintarEscritorio()
+            escritorio.piezas.remove(z); 
+            // El mismo widget puede estar en el escritorio de otra forma de tener las apps: ahí se queda
+            if (z.tipo == "widget") { if (Escritorio.MODOS.none { m -> m != escritorio.modo && Escritorio(this, m).piezas.any { it.widget == z.widget } }) host.deleteAppWidgetId(z.widget) }
+            else if (escritorio.modo == "escritorio") { escritorio.ocultas += z.paquete; decir("La tienes en «⌕», abajo, por si la quieres volver a poner") }
+            escritorio.guardar(); pintarEscritorio()
         }
         if (z.tipo == "app") { ops += "Información de la app" to { informacion(z.paquete) }; ops += "Desinstalar" to { desinstalar(z.paquete) } }
         menuDe(v, *ops.toTypedArray())
@@ -535,7 +560,7 @@ class InicioActivity : Activity() {
         if (escritorio.dock.size >= Escritorio.DOCK) return decir("La barra está llena: mantén pulsada una app para cambiarla")
         escritorio.dock += pieza(a); escritorio.guardar(); pintarDock()
     }
-    private fun ponerEnEscritorio(a: App) { val z = pieza(a); colocar(z) }
+    private fun ponerEnEscritorio(a: App) { escritorio.ocultas -= a.paquete; colocar(pieza(a)) }
     private fun colocar(z: Pieza) {
         val n = cols; z.w = min(z.w, n); z.h = min(z.h, Escritorio.FILAS)
         val (p, x, y) = escritorio.hueco(paginas.actual, z.w, z.h, n)

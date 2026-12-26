@@ -113,6 +113,39 @@ export function paleta(datos, ancho, alto, k = 7) {
     .filter((c) => c.peso > 0.01).sort((a, b) => b.peso - a.peso);
 }
 
+/**
+ * Qué trozo de una foto apaisada se ve en un móvil: la franja (prop = ancho / alto de la pantalla) con más color y más
+ * detalle, sin alejarse del centro si da igual. Devuelve de 0 (izquierda) a 1 (derecha); 0,5 es el centro.
+ */
+export function franja(d, ancho, alto, prop = 0.46) {
+  const w = Math.round(alto * prop); if (ancho <= w * 1.1) return 0.5;
+  // Lo que destaca es lo que no es del color del resto (un gato negro en la hierba) y, algo menos, lo que tiene detalle
+  const col = new Float32Array(ancho); const m = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) { m[0] += d[i]; m[1] += d[i + 1]; m[2] += d[i + 2]; } for (let k = 0; k < 3; k++) m[k] /= d.length / 4;
+  for (let y = 0; y < alto - 1; y++) for (let x = 0; x < ancho - 1; x++) {
+    const i = (y * ancho + x) * 4; const j = i + ancho * 4;
+    const borde = Math.abs(d[i] - d[i + 4]) + Math.abs(d[i + 1] - d[i + 5]) + Math.abs(d[i + 2] - d[i + 6]) + Math.abs(d[i] - d[j]) + Math.abs(d[i + 1] - d[j + 1]) + Math.abs(d[i + 2] - d[j + 2]);
+    col[x] += Math.min(120, borde) * 0.4 + Math.hypot(d[i] - m[0], d[i + 1] - m[1], d[i + 2] - m[2]) + (Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2])) * 0.25;
+  }
+  let suma = 0; for (let x = 0; x < w; x++) suma += col[x];
+  const hueco = ancho - w; let mejor = -1; let en = hueco / 2;
+  for (let x = 0; x <= hueco; x++) {
+    const v = suma * (1 - 0.28 * Math.abs((x / hueco) * 2 - 1)); if (v > mejor) { mejor = v; en = x; }
+    suma += (col[x + w] || 0) - col[x];
+  }
+  return Math.round((en / hueco) * 100) / 100;
+}
+
+/** El encuadre de una foto para el móvil (de su miniatura): { x, y } y si esa parte es lisa (no se ve nada: no vale de fondo). */
+export async function encuadre(dataUrl) {
+  const img = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = dataUrl; });
+  const c = document.createElement('canvas'); c.height = 90; c.width = Math.max(1, Math.round((90 * img.naturalWidth) / img.naturalHeight));
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, c.width, c.height);
+  const { width: w, height: h } = c; const d = g.getImageData(0, 0, w, h).data; const x = franja(d, w, h);
+  const an = Math.min(w, Math.round(h * 0.46)); const x0 = Math.round((w - an) * x); let cambian = 0; let n = 0;
+  for (let y = 0; y < h - 1; y++) for (let a = x0; a < x0 + an - 1; a++) { const i = (y * w + a) * 4; const j = i + w * 4; n++; if (Math.abs(d[i] - d[i + 4]) + Math.abs(d[i + 1] - d[i + 5]) + Math.abs(d[i + 2] - d[i + 6]) + Math.abs(d[i] - d[j]) + Math.abs(d[i + 1] - d[j + 1]) + Math.abs(d[i + 2] - d[j + 2]) > 14) cambian++; }
+  return { foco: { x, y: 0.5 }, lisa: cambian / (n || 1) < 0.03 };
+}
+
 /** La paleta de una imagen data: (miniatura). */
 export async function paletaDeImagen(dataUrl) {
   const img = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => mal(new Error('No se pudo leer la imagen')); i.src = dataUrl; });
@@ -127,7 +160,7 @@ export async function paletaDeImagen(dataUrl) {
   // Cuánto detalle tiene (0 a 1): un dibujo de colores planos da casi 0, una foto más de 0,5
   const d = x.getImageData(0, 0, c.width, c.height).data; let cambian = 0; let n = 0;
   for (let i = 0; i + 7 < d.length; i += 4) { n++; if (Math.abs(d[i] - d[i + 4]) + Math.abs(d[i + 1] - d[i + 5]) + Math.abs(d[i + 2] - d[i + 6]) > 3) cambian++; }
-  return { colores: p, luz: media, detalle: cambian / (n || 1), ancho: img.naturalWidth, alto: img.naturalHeight };
+  return { colores: p, luz: media, detalle: cambian / (n || 1), foco: { x: franja(d, c.width, c.height), y: 0.5 }, ancho: img.naturalWidth, alto: img.naturalHeight };
 }
 
 /** Los dos colores con más fuerza y tonos distintos (el principal y su pareja). */

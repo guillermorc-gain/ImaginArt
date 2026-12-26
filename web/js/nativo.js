@@ -94,9 +94,14 @@ export function ponerFondo({ url, donde = 'ambos', foco = { x: 0.5, y: 0.5 }, zo
   return llamar('ponerFondo', { url, donde, foco, zoom, filtro }, 180_000);
 }
 /** Vuelve a poner el fondo que había antes de ImaginArt (si se pudo guardar) o el de fábrica. */
-export const restaurarFondo = (donde = 'ambos') => (android ? llamar('restaurarFondo', { donde }, 60_000) : Promise.resolve({ ok: true }));
+export const restaurarFondo = (fabrica = false) => (android ? llamar('restaurarFondo', { fabrica }, 60_000) : Promise.resolve({ ok: true }));
 /** Guarda una copia del fondo de ahora (para poder volver a él). */
-export const guardarFondoOriginal = () => (android ? llamar('guardarFondoOriginal', {}, 60_000).catch(() => ({ ok: false })) : Promise.resolve({ ok: false }));
+export const guardarAntes = () => (android ? llamar('guardarAntes', {}, 60_000) : Promise.resolve({ listo: true }));
+/** El fondo de antes, elegido a mano. */
+export const elegirAntes = (url) => (android ? llamar('elegirAntes', { url }, 60_000) : Promise.resolve({ inicio: 'foto', vista_inicio: url }));
+/** Lo que hay guardado para volver: { inicio: 'foto' | 'vivo' | '', vista_inicio, vista_bloqueo, puedeLeer }. */
+export const estadoAntes = () => (android ? llamar('estadoAntes', {}, 30_000).catch(() => null) : Promise.resolve(null));
+export const permisoFondo = () => { if (android) llamar('permisoFondo', {}, 5000).catch(() => {}); };
 
 /** Los sonidos que hay puestos ahora ({ llamada, notificacion, alarma }: { nombre, uri }) y si hay permiso para cambiarlos. */
 export const sonidos = () => (android ? llamar('sonidos', {}, 8000) : Promise.resolve({ permiso: true, llamada: { nombre: 'Predeterminado' }, notificacion: { nombre: 'Predeterminado' }, alarma: { nombre: 'Predeterminado' } }));

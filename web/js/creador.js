@@ -6,7 +6,8 @@
 
 import { miniatura } from './nativo.js';
 import { paletaDeImagen, cincoVersiones, desdeColor, hexALch } from './color.js';
-import { buscarImagenes, vistaDe } from './fuentes.js';
+import { buscarImagenes, buscarIconos, vistaDe } from './fuentes.js';
+import { motivoDe, motivo } from './motivos.js';
 import { proximos, EVENTOS, letraPara } from './eventos.js';
 import { INSPIRACION, ideasPara, temaDe, barajar } from './ideas.js';
 
@@ -22,7 +23,10 @@ const POR_VARIANTE = {
   duotono: { iconos: [['lucide', 'linea', 'ninguna'], ['ph', 'relleno', 'ninguna'], ['ri', 'linea', 'circulo'], ['mdi', 'linea', 'squircle']], letras: ['inter', 'space-grotesk', 'cinzel', 'raleway', 'abril-fatface'] },
 };
 const cualToca = (lista, clave) => barajar(lista, clave)[0];
-const FAMILIA = (id) => String(id || '').split('-').map((p) => (/^\d/.test(p) ? p : p[0]?.toUpperCase() + p.slice(1))).join(' ');
+const RELOJ_DE = { fiel: 'lineas', vivo: 'grueso', noche: 'tecno', pastel: 'fino', duotono: 'vertical' };
+// En cada versión, el color de reloj que le va
+const COLOR_RELOJ = { fiel: 'blanco', vivo: 'acento', noche: 'acento', pastel: 'blanco', duotono: 'prim' };
+export const FAMILIA = (id) => String(id || '').split('-').map((p) => (/^\d/.test(p) ? p : p[0]?.toUpperCase() + p.slice(1))).join(' ');
 
 // ---------- Lo que te gusta (se aprende solo) ----------
 const CLAVE_GUSTOS = 'imaginart-gustos';
@@ -61,9 +65,14 @@ function iconosPara(variante, base, estilos, clave) {
 }
 
 /** Un tema completo de una versión. */
-function montar({ version, img, paleta, texto, etiquetas, evento, letra, iconos, origen, sonido, estilos }) {
+function montar({ version, img, paleta, texto, etiquetas, evento, letra, iconos, origen, sonido, estilos, nombres }) {
   const v = version.variante;
   const clave = `${img?.id || img?.url || texto}${v}`;
+  // Si el tema tiene dibujos suyos (Navidad: regalos, campanas…), los iconos, el reloj y los sonidos van con él
+  const mot = nombres?.length ? '' : motivoDe(evento ? { evento: evento.id, busqueda: texto || evento.nombre } : texto) || motivoDe((etiquetas || [])[0]); const m = motivo(mot);
+  const ic = iconosPara(v, iconos, estilos, clave);
+  if (m) Object.assign(ic, { motivo: mot, dibujos: 'tema', forma: m.formas[v === 'pastel' || v === 'duotono' ? 1 : 0] || ic.forma, ...(ic.estilo === 'neon' || ic.estilo === 'linea' ? { estilo: v === 'noche' ? 'neon' : 'cristal' } : {}) });
+  else if (nombres?.length) Object.assign(ic, { nombres, dibujos: 'tema' });
   // La letra del tema (la de Navidad, la de un Ferrari…) en las dos primeras; las demás, cada una con la suya
   const lv = (['fiel', 'vivo'].includes(v) && (letra || (evento && evento.letra) || letraPara(texto || ''))) || cualToca(POR_VARIANTE[v].letras, clave);
   return {
@@ -74,10 +83,19 @@ function montar({ version, img, paleta, texto, etiquetas, evento, letra, iconos,
       licencia: img.licencia || '', enlace: img.enlace || '', fuente: img.fuente || '', local: img.local || '', foco: img.foco || { x: 0.5, y: 0.5 }, filtro: version.filtro } : null,
     colores: version.colores,
     paleta: (paleta || []).slice(0, 6).map((c) => c.hex),
-    iconos: iconosPara(v, iconos, estilos, clave),
+    iconos: ic, motivo: mot,
+    reloj: { estilo: (m && ['fiel', 'vivo'].includes(v) ? m.reloj : RELOJ_DE[v]) || 'lineas', color: COLOR_RELOJ[v] || 'blanco', adorno: !!m },
     letra: { id: lv, familia: FAMILIA(lv) },
     sonido: sonido || (evento ? { busca: evento.sonido } : texto ? { busca: texto } : null),
   };
+}
+
+/** Los dibujos de lo que no está en motivos.js («pirata»), buscados en Fluent Emoji: hacen falta varios para que no se repitan. */
+const dibujosBuscados = new Map();
+function dibujosPara(texto) {
+  if (!dibujosBuscados.has(texto)) dibujosBuscados.set(texto, Promise.race([buscarIconos(texto, { prefijo: 'fluent-emoji-flat', limite: 24 }), new Promise((ok) => { setTimeout(() => ok([]), 5000); })])
+    .then((l) => l.map((x) => x.split(':')[1]).filter((n) => n && !/-(light|medium|dark|medium-light|medium-dark)$/.test(n))).then((l) => (l.length > 3 ? l.slice(0, 16) : null)).catch(() => null));
+  return dibujosBuscados.get(texto);
 }
 
 /** Las 5 versiones de un tema a partir de una imagen ({ url, vista, ancho, alto, titulo… } de fuentes.js, o una foto tuya). */
@@ -85,7 +103,10 @@ export async function cincoTemas(img, { texto = '', etiquetas = [], evento = nul
   const mini = await miniatura(vistaDe(img), 200);
   const p = await paletaDeImagen(mini);
   if (p.detalle < detalleMinimo) throw new Error('Es un dibujo demasiado simple');
-  return cincoVersiones(p).map((version) => montar({ version, img, paleta: p.colores, texto, etiquetas, evento, letra, iconos, origen, estilos }));
+  const nombres = texto && origen !== 'foto' && !motivoDe(evento?.id || texto) && !motivoDe(etiquetas[0]) ? await dibujosPara(texto) : null;
+  // Si no se ha elegido a mano, la parte de la foto con más cosas que ver
+  if (!img.foco) img = { ...img, foco: p.foco };
+  return cincoVersiones(p).map((version) => montar({ version, img, paleta: p.colores, texto, etiquetas, evento, letra, iconos, origen, estilos, nombres }));
 }
 
 /** Las 5 versiones de un tema sin foto: de un color (fondo de degradado). */

@@ -34,6 +34,11 @@ const TEMAS_IDEAS = [
   ['deporte', 'Deporte', '⚽', 'deporte,deportes,sport,sports', 'sports action', ['Estadio lleno de noche|football stadium night', 'Fórmula 1 bajo la lluvia|formula 1 rain', 'Surfista en el tubo|surfer barrel', 'Escalada en roca|rock climbing', 'Esquí en nieve virgen|powder skiing', 'Moto inclinada en la curva|motogp', 'Canasta al atardecer|basketball hoop sunset', 'Ciclistas en el puerto|cycling mountain road', 'Velero de regata|sailing regatta'], 'bebas-neue', 'tabler', 1],
   ['comida', 'Comida', '🍣', 'comida,food', 'food photography', ['Sushi sobre pizarra negra|sushi dark', 'Café con arte en la espuma|latte art', 'Especias del zoco|spice market', 'Chocolate fundido|melted chocolate', 'Cítricos a contraluz|citrus slices', 'Macarons en tonos pastel|macarons', 'Ramen humeante|ramen', 'Cóctel con humo|smoky cocktail', 'Frutos rojos con gotas|berries water drops'], 'fredoka', 'ph', 1],
   ['musica', 'Música', '🎸', 'musica,music', 'music instrument', ['Guitarra entre humo|electric guitar smoke', 'Vinilo girando|vinyl record', 'Piano con luz de ventana|piano window light', 'Concierto con láseres|concert lasers', 'Saxofón en un club de jazz|saxophone jazz', 'Micrófono antiguo|vintage microphone', 'Violín en detalle|violin closeup', 'Sintetizador y cables|modular synthesizer'], 'righteous', 'tabler', 1],
+  ['gatos', 'Gatos', '🐱', 'gatos,gato,gatito,gatitos,cat,cats,kitten', 'cats', ['Gatito que asoma|kitten', 'Gato negro de ojos amarillos|black cat', 'Gato naranja al sol|orange cat', 'Gato en la ventana|cat window', 'Gatos de cerca|cat closeup', 'Maine coon|maine coon', 'Gato siamés|siamese cat', 'Lince en la nieve|lynx'], 'fredoka', 'ph', 0],
+  ['perros', 'Perros', '🐶', 'perros,perro,cachorro,cachorros,dog,dogs,puppy', 'dog', ['Cachorro en la hierba|puppy', 'Husky en la nieve|husky', 'Golden retriever|golden retriever', 'Border collie corriendo|border collie', 'Corgi feliz|corgi', 'Pastor alemán|german shepherd', 'Labrador en el agua|labrador'], 'fredoka', 'ph', 0],
+  ['fuego', 'Fuego', '🔥', 'fuego,fire,llamas,hoguera,lava', 'fire flames', ['Hoguera en la playa|campfire', 'Río de lava|lava', 'Volcán de noche|volcano eruption night', 'Brasas y chispas|sparks', 'Cielo en llamas|red sky sunset', 'Chimenea encendida|fireplace'], 'bebas-neue', 'ph', 0],
+  ['fantasia', 'Fantasía', '🐉', 'fantasia,fantasy,dragones,dragon,magia,castillos,castillo', 'fantasy landscape', ['Dragón sobre el castillo|dragon castle', 'Castillo entre la niebla|castle fog', 'Bosque mágico|magic forest', 'Islas que flotan|floating island', 'Neuschwanstein en otoño|neuschwanstein', 'Torre del mago|fantasy tower'], 'cinzel', 'ph', 0],
+  ['egipto', 'Egipto', '🐪', 'egipto,egypt,piramides,piramide,faraon', 'egypt pyramid', ['Pirámides al atardecer|pyramids sunset', 'La Esfinge|sphinx', 'Camellos en las dunas|camels desert', 'Templo de Karnak|egypt temple', 'Dunas del Sahara|sahara dunes'], 'cinzel', 'solar', 0],
 ];
 
 export const IDEAS = TEMAS_IDEAS.map(([id, nombre, emoji, palabras, en, ideas, letra, iconos, inspira]) => ({
@@ -85,6 +90,7 @@ export function barajar(lista, semilla) {
 /** Ideas concretas y distintas entre sí para un texto cualquiera (sus nombres, que se pueden buscar tal cual). */
 export function ideasPara(texto, n = 6, semilla = '') {
   const t = temaDe(texto); const yo = norma(texto);
+  if (t && / anime$/.test(yo)) return ideasPara(t.nombre, n, semilla).map((x) => `${x} anime`);
   if (t) return barajar(t.ideas, `${t.id}${semilla}`).map((i) => i.nombre).filter((x) => norma(x) !== yo).slice(0, n);
   const base = planConocido(texto)?.base || String(texto).trim();
   return barajar(ANGULOS, `${base}${semilla}`).map(([es]) => `${base} ${es}`).filter((x) => norma(x) !== yo).slice(0, n);

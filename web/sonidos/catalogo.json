@@ -5,7 +5,10 @@
 "tipo": "llamada",
 "tags": "navidad christmas campanas bells jingle nieve invierno reyes",
 "duracion": 11.6,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"navidad"
+]
 },
 {
 "id": "navidad-noche-paz",
@@ -13,7 +16,10 @@
 "tipo": "llamada",
 "tags": "navidad christmas arpa harp paz nieve invierno",
 "duracion": 16.4,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"navidad"
+]
 },
 {
 "id": "navidad-deck-halls",
@@ -21,7 +27,10 @@
 "tipo": "llamada",
 "tags": "navidad christmas alegre xilofono fiesta",
 "duracion": 6.9,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"navidad"
+]
 },
 {
 "id": "ano-nuevo-auld",
@@ -29,7 +38,10 @@
 "tipo": "llamada",
 "tags": "ano nuevo nochevieja new year champagne piano celebration celebracion",
 "duracion": 18.7,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"ano-nuevo"
+]
 },
 {
 "id": "elisa",
@@ -37,7 +49,11 @@
 "tipo": "llamada",
 "tags": "piano clasica beethoven elegante amor romantico",
 "duracion": 12.4,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"musica",
+"arte"
+]
 },
 {
 "id": "canon",
@@ -45,7 +61,11 @@
 "tipo": "llamada",
 "tags": "arpa harp boda amor romantico valentine clasica elegante primavera",
 "duracion": 16.2,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"amor",
+"primavera"
+]
 },
 {
 "id": "oda-alegria",
@@ -53,7 +73,10 @@
 "tipo": "llamada",
 "tags": "clasica beethoven alegre piano flauta europa",
 "duracion": 15.2,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"musica"
+]
 },
 {
 "id": "greensleeves",
@@ -61,7 +84,11 @@
 "tipo": "llamada",
 "tags": "guitarra guitar medieval irlanda celta otono autumn bosque",
 "duracion": 11.2,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"otono",
+"san-patricio"
+]
 },
 {
 "id": "gymnopedie",
@@ -69,7 +96,12 @@
 "tipo": "llamada",
 "tags": "piano relajante calma minimalista suave lluvia rain noche luna",
 "duracion": 14.1,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"arte",
+"gatos",
+"ciudades"
+]
 },
 {
 "id": "primavera",
@@ -77,7 +109,11 @@
 "tipo": "llamada",
 "tags": "primavera spring flores flauta alegre pajaros clasica",
 "duracion": 7.5,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"primavera",
+"pascua"
+]
 },
 {
 "id": "marimba-tropical",
@@ -85,7 +121,13 @@
 "tipo": "llamada",
 "tags": "marimba verano summer playa beach tropical samba carnaval alegre",
 "duracion": 8.9,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"verano",
+"carnaval",
+"orgullo",
+"comida"
+]
 },
 {
 "id": "ocho-bits",
@@ -93,7 +135,10 @@
 "tipo": "llamada",
 "tags": "8 bit bits retro arcade pixel videojuego juego game",
 "duracion": 7.4,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"juegos"
+]
 },
 {
 "id": "espacio-nebulosa",
@@ -101,7 +146,10 @@
 "tipo": "llamada",
 "tags": "espacio space galaxia estrellas laser sci-fi futurista synth neon cyberpunk",
 "duracion": 9.6,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"espacio"
+]
 },
 {
 "id": "oriente-koto",
@@ -109,7 +157,11 @@
 "tipo": "llamada",
 "tags": "koto japon japan sakura china asia oriente gong cerezos",
 "duracion": 13.8,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"hanami",
+"ano-nuevo-chino"
+]
 },
 {
 "id": "guitarra-espanola",
@@ -117,7 +169,10 @@
 "tipo": "llamada",
 "tags": "guitarra flamenco spain espana feria sevilla mariachi arabe",
 "duracion": 8.4,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"musica"
+]
 },
 {
 "id": "misterio",
@@ -125,7 +180,10 @@
 "tipo": "llamada",
 "tags": "halloween terror spooky miedo muertos caja musica misterio noche",
 "duracion": 12.1,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"halloween"
+]
 },
 {
 "id": "amanecer",
@@ -157,7 +215,10 @@
 "tipo": "notificacion",
 "tags": "agua lluvia rain ocean mar toque notificacion",
 "duracion": 1.6,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"oceano"
+]
 },
 {
 "id": "campanilla",
@@ -165,7 +226,11 @@
 "tipo": "notificacion",
 "tags": "navidad bells campanas chime church toque notificacion",
 "duracion": 2.3,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"navidad",
+"semana-santa"
+]
 },
 {
 "id": "arpa-subida",
@@ -173,7 +238,11 @@
 "tipo": "notificacion",
 "tags": "arpa harp romantico amor primavera toque notificacion",
 "duracion": 2.0,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"amor",
+"primavera"
+]
 },
 {
 "id": "arpa-bajada",
@@ -189,7 +258,10 @@
 "tipo": "notificacion",
 "tags": "marimba tropical playa verano toque notificacion",
 "duracion": 1.8,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"verano"
+]
 },
 {
 "id": "marimba-pop",
@@ -197,7 +269,11 @@
 "tipo": "notificacion",
 "tags": "marimba alegre carnaval toque notificacion",
 "duracion": 1.8,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"carnaval",
+"orgullo"
+]
 },
 {
 "id": "moneda",
@@ -205,7 +281,10 @@
 "tipo": "notificacion",
 "tags": "8 bit bits retro arcade juego game pixel toque notificacion",
 "duracion": 1.9,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"juegos"
+]
 },
 {
 "id": "nivel",
@@ -213,7 +292,10 @@
 "tipo": "notificacion",
 "tags": "8 bit bits retro arcade juego game pixel toque notificacion",
 "duracion": 2.5,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"juegos"
+]
 },
 {
 "id": "piano-toque",
@@ -221,7 +303,10 @@
 "tipo": "notificacion",
 "tags": "piano elegante minimalista clasica toque notificacion",
 "duracion": 1.8,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"arte"
+]
 },
 {
 "id": "piano-acorde",
@@ -237,7 +322,11 @@
 "tipo": "notificacion",
 "tags": "guitarra guitar flamenco otono toque notificacion",
 "duracion": 1.8,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"musica",
+"otono"
+]
 },
 {
 "id": "flauta-pajaro",
@@ -245,7 +334,12 @@
 "tipo": "notificacion",
 "tags": "flauta pajaros birds primavera irish bosque toque notificacion",
 "duracion": 2.6,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"primavera",
+"naturaleza",
+"animales"
+]
 },
 {
 "id": "xilo-saludo",
@@ -261,7 +355,10 @@
 "tipo": "notificacion",
 "tags": "campana bells church semana santa reyes clock toque notificacion",
 "duracion": 2.4,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"semana-santa"
+]
 },
 {
 "id": "espacio-pulso",
@@ -269,7 +366,10 @@
 "tipo": "notificacion",
 "tags": "espacio space laser sci-fi neon cyberpunk futurista toque notificacion",
 "duracion": 1.9,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"espacio"
+]
 },
 {
 "id": "misterio-toque",
@@ -277,7 +377,11 @@
 "tipo": "notificacion",
 "tags": "halloween terror spooky miedo muertos toque notificacion",
 "duracion": 2.4,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"halloween",
+"muertos"
+]
 },
 {
 "id": "kioto-toque",
@@ -285,7 +389,10 @@
 "tipo": "notificacion",
 "tags": "koto japon china oriente asia cerezos toque notificacion",
 "duracion": 2.1,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"hanami"
+]
 },
 {
 "id": "olas",
@@ -293,7 +400,11 @@
 "tipo": "llamada",
 "tags": "olas del mar ocean waves playa beach verano summer oceano naturaleza relajante",
 "duracion": 26.0,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"oceano",
+"verano"
+]
 },
 {
 "id": "lluvia",
@@ -301,7 +412,10 @@
 "tipo": "llamada",
 "tags": "lluvia rain otono autumn naturaleza relajante tormenta",
 "duracion": 24.0,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"naturaleza"
+]
 },
 {
 "id": "viento",
@@ -309,7 +423,10 @@
 "tipo": "llamada",
 "tags": "viento wind snow nieve invierno winter naturaleza",
 "duracion": 22.0,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"invierno"
+]
 },
 {
 "id": "hoguera",
@@ -317,7 +434,11 @@
 "tipo": "llamada",
 "tags": "fuego fire crackling hoguera san juan chimenea navidad invierno",
 "duracion": 22.0,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"fuego",
+"invierno"
+]
 },
 {
 "id": "pajaros",
@@ -325,7 +446,13 @@
 "tipo": "alarma",
 "tags": "pajaros birds singing primavera bosque naturaleza despertar",
 "duracion": 18.2,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"primavera",
+"naturaleza",
+"pascua",
+"animales"
+]
 },
 {
 "id": "gong",
@@ -333,7 +460,10 @@
 "tipo": "notificacion",
 "tags": "gong china asia oriente ano nuevo chino",
 "duracion": 9.0,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"ano-nuevo-chino"
+]
 },
 {
 "id": "cascabeles",
@@ -341,7 +471,704 @@
 "tipo": "notificacion",
 "tags": "cascabeles navidad christmas bells jingle reno nieve",
 "duracion": 4.5,
-"autor": "ImaginArt"
+"autor": "ImaginArt",
+"mot": [
+"navidad",
+"invierno"
+]
+},
+{
+"id": "alarma-navidad",
+"titulo": "Mañana de Navidad",
+"tipo": "alarma",
+"tags": "navidad christmas campanas despertar",
+"duracion": 10.1,
+"autor": "ImaginArt",
+"mot": [
+"navidad",
+"reyes"
+]
+},
+{
+"id": "alarma-nieve",
+"titulo": "Nieve al amanecer",
+"tipo": "alarma",
+"tags": "invierno nieve winter frio despertar",
+"duracion": 10.0,
+"autor": "ImaginArt",
+"mot": [
+"invierno",
+"hanukkah"
+]
+},
+{
+"id": "alarma-brujas",
+"titulo": "Medianoche de brujas",
+"tipo": "alarma",
+"tags": "halloween terror miedo brujas despertar",
+"duracion": 14.6,
+"autor": "ImaginArt",
+"mot": [
+"halloween",
+"muertos"
+]
+},
+{
+"id": "alarma-vals",
+"titulo": "Vals para dos",
+"tipo": "alarma",
+"tags": "amor romantico vals boda despertar",
+"duracion": 10.8,
+"autor": "ImaginArt",
+"mot": [
+"amor"
+]
+},
+{
+"id": "alarma-playa",
+"titulo": "Mañana en la playa",
+"tipo": "alarma",
+"tags": "verano playa beach tropical despertar",
+"duracion": 18.4,
+"autor": "ImaginArt",
+"mot": [
+"verano",
+"oceano",
+"carnaval",
+"orgullo"
+]
+},
+{
+"id": "alarma-despegue",
+"titulo": "Despegue",
+"tipo": "alarma",
+"tags": "espacio space futurista neon ciudad despertar",
+"duracion": 12.2,
+"autor": "ImaginArt",
+"mot": [
+"espacio",
+"ciudades"
+]
+},
+{
+"id": "alarma-arcade",
+"titulo": "Pulsa start",
+"tipo": "alarma",
+"tags": "videojuego arcade retro 8 bit pixel despertar",
+"duracion": 16.5,
+"autor": "ImaginArt",
+"mot": [
+"juegos"
+]
+},
+{
+"id": "alarma-otono",
+"titulo": "Paseo de otoño",
+"tipo": "alarma",
+"tags": "otono autumn guitarra bosque hojas despertar",
+"duracion": 18.0,
+"autor": "ImaginArt",
+"mot": [
+"otono",
+"accion-gracias",
+"naturaleza",
+"comida"
+]
+},
+{
+"id": "alarma-cerezos",
+"titulo": "Bajo los cerezos",
+"tipo": "alarma",
+"tags": "japon japan china oriente cerezos sakura despertar",
+"duracion": 14.8,
+"autor": "ImaginArt",
+"mot": [
+"hanami",
+"ano-nuevo-chino"
+]
+},
+{
+"id": "alarma-fiesta",
+"titulo": "¡Empieza la fiesta!",
+"tipo": "alarma",
+"tags": "fiesta ano nuevo carnaval celebracion alegre despertar",
+"duracion": 17.5,
+"autor": "ImaginArt",
+"mot": [
+"ano-nuevo",
+"carnaval",
+"holi",
+"orgullo",
+"diwali"
+]
+},
+{
+"id": "alarma-desierto",
+"titulo": "Luz del desierto",
+"tipo": "alarma",
+"tags": "ramadan arabe desierto egipto camello despertar",
+"duracion": 16.4,
+"autor": "ImaginArt",
+"mot": [
+"ramadan",
+"egipto"
+]
+},
+{
+"id": "alarma-campanas",
+"titulo": "Domingo de campanas",
+"tipo": "alarma",
+"tags": "semana santa campanas iglesia church bells pascua despertar",
+"duracion": 13.6,
+"autor": "ImaginArt",
+"mot": [
+"semana-santa",
+"pascua",
+"hanukkah"
+]
+},
+{
+"id": "alarma-semaforo",
+"titulo": "Semáforo en verde",
+"tipo": "alarma",
+"tags": "coches cars racing carreras motor velocidad despertar",
+"duracion": 10.7,
+"autor": "ImaginArt",
+"mot": [
+"coches"
+]
+},
+{
+"id": "alarma-traviesa",
+"titulo": "Patitas traviesas",
+"tipo": "alarma",
+"tags": "gatos perros mascotas animales divertido despertar",
+"duracion": 15.7,
+"autor": "ImaginArt",
+"mot": [
+"gatos",
+"perros",
+"animales"
+]
+},
+{
+"id": "alarma-polca",
+"titulo": "Polca de la mañana",
+"tipo": "alarma",
+"tags": "oktoberfest cerveza polca alemania despertar",
+"duracion": 13.5,
+"autor": "ImaginArt",
+"mot": [
+"oktoberfest"
+]
+},
+{
+"id": "alarma-castillo",
+"titulo": "Camino al castillo",
+"tipo": "alarma",
+"tags": "fantasia dragon castillo medieval irlanda celta despertar",
+"duracion": 17.8,
+"autor": "ImaginArt",
+"mot": [
+"fantasia",
+"san-patricio"
+]
+},
+{
+"id": "alarma-minueto",
+"titulo": "Minueto en sol",
+"tipo": "alarma",
+"tags": "minueto piano clasica bach museo arte musica despertar",
+"duracion": 12.0,
+"autor": "ImaginArt",
+"mot": [
+"arte",
+"musica"
+]
+},
+{
+"id": "alarma-tambores",
+"titulo": "Tambores de fuego",
+"tipo": "alarma",
+"tags": "fuego fire tambores deporte sport energia despertar",
+"duracion": 10.6,
+"autor": "ImaginArt",
+"mot": [
+"fuego",
+"deporte"
+]
+},
+{
+"id": "tono-reyes",
+"titulo": "Los tres reyes",
+"tipo": "llamada",
+"tags": "reyes magos navidad camello",
+"duracion": 17.4,
+"autor": "ImaginArt",
+"mot": [
+"reyes"
+]
+},
+{
+"id": "tono-cempasuchil",
+"titulo": "Flor de cempasúchil",
+"tipo": "llamada",
+"tags": "dia de muertos mexico guitarra calavera halloween",
+"duracion": 18.0,
+"autor": "ImaginArt",
+"mot": [
+"muertos"
+]
+},
+{
+"id": "tono-giga",
+"titulo": "Giga irlandesa",
+"tipo": "llamada",
+"tags": "irlanda irish celta trebol san patricio medieval",
+"duracion": 15.3,
+"autor": "ImaginArt",
+"mot": [
+"san-patricio",
+"fantasia"
+]
+},
+{
+"id": "tono-augustin",
+"titulo": "Oh, du lieber Augustin",
+"tipo": "llamada",
+"tags": "oktoberfest cerveza polca alemania",
+"duracion": 12.0,
+"autor": "ImaginArt",
+"mot": [
+"oktoberfest"
+]
+},
+{
+"id": "tono-candelabro",
+"titulo": "Ocho velas",
+"tipo": "llamada",
+"tags": "januca hanukkah velas clarinete judio",
+"duracion": 18.0,
+"autor": "ImaginArt",
+"mot": [
+"hanukkah"
+]
+},
+{
+"id": "tono-desierto",
+"titulo": "Noche en el desierto",
+"tipo": "llamada",
+"tags": "ramadan arabe desierto egipto luna camello",
+"duracion": 17.8,
+"autor": "ImaginArt",
+"mot": [
+"ramadan",
+"egipto"
+]
+},
+{
+"id": "tono-colores",
+"titulo": "Festival de colores",
+"tipo": "llamada",
+"tags": "diwali holi india luces colores fiesta",
+"duracion": 13.8,
+"autor": "ImaginArt",
+"mot": [
+"diwali",
+"holi"
+]
+},
+{
+"id": "tono-fondo",
+"titulo": "A fondo",
+"tipo": "llamada",
+"tags": "coches cars racing carreras motor velocidad",
+"duracion": 12.0,
+"autor": "ImaginArt",
+"mot": [
+"coches"
+]
+},
+{
+"id": "tono-estadio",
+"titulo": "Himno del estadio",
+"tipo": "llamada",
+"tags": "deporte sport futbol estadio copa gol",
+"duracion": 14.8,
+"autor": "ImaginArt",
+"mot": [
+"deporte"
+]
+},
+{
+"id": "tono-gato",
+"titulo": "Paso de gato",
+"tipo": "llamada",
+"tags": "gato gatos cat mascota jazz elegante",
+"duracion": 11.0,
+"autor": "ImaginArt",
+"mot": [
+"gatos"
+]
+},
+{
+"id": "tono-perro",
+"titulo": "¡A la calle!",
+"tipo": "llamada",
+"tags": "perro perros dog mascota paseo alegre",
+"duracion": 8.5,
+"autor": "ImaginArt",
+"mot": [
+"perros"
+]
+},
+{
+"id": "tono-pascua",
+"titulo": "Campanas de Pascua",
+"tipo": "llamada",
+"tags": "semana santa pascua easter campanas iglesia church",
+"duracion": 10.8,
+"autor": "ImaginArt",
+"mot": [
+"semana-santa",
+"pascua"
+]
+},
+{
+"id": "tono-ciudad",
+"titulo": "Ciudad de noche",
+"tipo": "llamada",
+"tags": "ciudad city noche neon urbano lluvia",
+"duracion": 17.0,
+"autor": "ImaginArt",
+"mot": [
+"ciudades"
+]
+},
+{
+"id": "tono-tarantela",
+"titulo": "Tarantela en la cocina",
+"tipo": "llamada",
+"tags": "comida pizza italia cocina restaurante alegre",
+"duracion": 13.6,
+"autor": "ImaginArt",
+"mot": [
+"comida"
+]
+},
+{
+"id": "tono-gracias",
+"titulo": "Dones sencillos",
+"tipo": "llamada",
+"tags": "accion de gracias thanksgiving otono autumn cosecha",
+"duracion": 16.9,
+"autor": "ImaginArt",
+"mot": [
+"accion-gracias",
+"otono"
+]
+},
+{
+"id": "tono-selva",
+"titulo": "Selva despierta",
+"tipo": "llamada",
+"tags": "animales selva jungla safari africa naturaleza",
+"duracion": 11.6,
+"autor": "ImaginArt",
+"mot": [
+"animales",
+"naturaleza"
+]
+},
+{
+"id": "tono-castillo",
+"titulo": "El dragón y la princesa",
+"tipo": "llamada",
+"tags": "fantasia dragon castillo unicornio magia cuento",
+"duracion": 14.4,
+"autor": "ImaginArt",
+"mot": [
+"fantasia"
+]
+},
+{
+"id": "toque-brindis",
+"titulo": "Brindis",
+"tipo": "notificacion",
+"tags": "brindis copas champan ano nuevo cerveza",
+"duracion": 1.1,
+"autor": "ImaginArt",
+"mot": [
+"ano-nuevo",
+"oktoberfest",
+"comida"
+]
+},
+{
+"id": "toque-cohete",
+"titulo": "Fuegos artificiales",
+"tipo": "notificacion",
+"tags": "fuegos artificiales fireworks ano nuevo san juan",
+"duracion": 3.2,
+"autor": "ImaginArt",
+"mot": [
+"ano-nuevo",
+"diwali",
+"fuego"
+]
+},
+{
+"id": "toque-corazon",
+"titulo": "Latido",
+"tipo": "notificacion",
+"tags": "amor corazon latido valentin love",
+"duracion": 1.7,
+"autor": "ImaginArt",
+"mot": [
+"amor"
+]
+},
+{
+"id": "toque-copo",
+"titulo": "Copo de nieve",
+"tipo": "notificacion",
+"tags": "invierno nieve copo hielo winter",
+"duracion": 2.4,
+"autor": "ImaginArt",
+"mot": [
+"invierno"
+]
+},
+{
+"id": "toque-navidad",
+"titulo": "Jingle",
+"tipo": "notificacion",
+"tags": "navidad christmas jingle",
+"duracion": 3.2,
+"autor": "ImaginArt",
+"mot": [
+"navidad"
+]
+},
+{
+"id": "toque-buho",
+"titulo": "Búho",
+"tipo": "notificacion",
+"tags": "buho owl halloween noche bosque naturaleza",
+"duracion": 3.8,
+"autor": "ImaginArt",
+"mot": [
+"halloween",
+"naturaleza"
+]
+},
+{
+"id": "toque-hojas",
+"titulo": "Hojas secas",
+"tipo": "notificacion",
+"tags": "otono hojas autumn leaves bosque",
+"duracion": 1.7,
+"autor": "ImaginArt",
+"mot": [
+"otono",
+"accion-gracias"
+]
+},
+{
+"id": "toque-claxon",
+"titulo": "Claxon",
+"tipo": "notificacion",
+"tags": "coche claxon ciudad trafico",
+"duracion": 1.2,
+"autor": "ImaginArt",
+"mot": [
+"ciudades",
+"coches"
+]
+},
+{
+"id": "toque-aceleron",
+"titulo": "Acelerón",
+"tipo": "notificacion",
+"tags": "coche motor carreras racing cars",
+"duracion": 1.8,
+"autor": "ImaginArt",
+"mot": [
+"coches"
+]
+},
+{
+"id": "toque-silbato",
+"titulo": "Silbato",
+"tipo": "notificacion",
+"tags": "deporte arbitro silbato futbol sport",
+"duracion": 1.5,
+"autor": "ImaginArt",
+"mot": [
+"deporte"
+]
+},
+{
+"id": "toque-miau",
+"titulo": "Miau",
+"tipo": "notificacion",
+"tags": "gato gatos cat miau mascota",
+"duracion": 0.9,
+"autor": "ImaginArt",
+"mot": [
+"gatos"
+]
+},
+{
+"id": "toque-guau",
+"titulo": "Guau, guau",
+"tipo": "notificacion",
+"tags": "perro perros dog ladrido mascota",
+"duracion": 0.8,
+"autor": "ImaginArt",
+"mot": [
+"perros"
+]
+},
+{
+"id": "toque-varita",
+"titulo": "Varita mágica",
+"tipo": "notificacion",
+"tags": "magia varita hada unicornio fantasia",
+"duracion": 2.2,
+"autor": "ImaginArt",
+"mot": [
+"fantasia"
+]
+},
+{
+"id": "toque-desierto",
+"titulo": "Oasis",
+"tipo": "notificacion",
+"tags": "ramadan arabe desierto egipto oasis",
+"duracion": 2.3,
+"autor": "ImaginArt",
+"mot": [
+"ramadan",
+"egipto"
+]
+},
+{
+"id": "toque-vela",
+"titulo": "Vela encendida",
+"tipo": "notificacion",
+"tags": "vela januca semana santa",
+"duracion": 2.3,
+"autor": "ImaginArt",
+"mot": [
+"hanukkah",
+"semana-santa"
+]
+},
+{
+"id": "toque-sitar",
+"titulo": "Rangoli",
+"tipo": "notificacion",
+"tags": "india diwali holi colores",
+"duracion": 2.2,
+"autor": "ImaginArt",
+"mot": [
+"diwali",
+"holi"
+]
+},
+{
+"id": "toque-trebol",
+"titulo": "Trébol de la suerte",
+"tipo": "notificacion",
+"tags": "irlanda trebol suerte celta irish",
+"duracion": 2.6,
+"autor": "ImaginArt",
+"mot": [
+"san-patricio"
+]
+},
+{
+"id": "toque-cerilla",
+"titulo": "Cerilla",
+"tipo": "notificacion",
+"tags": "fuego cerilla fire llama",
+"duracion": 2.6,
+"autor": "ImaginArt",
+"mot": [
+"fuego"
+]
+},
+{
+"id": "toque-maracas",
+"titulo": "Maracas",
+"tipo": "notificacion",
+"tags": "maracas mexico carnaval fiesta",
+"duracion": 1.3,
+"autor": "ImaginArt",
+"mot": [
+"muertos",
+"carnaval",
+"orgullo"
+]
+},
+{
+"id": "toque-pollito",
+"titulo": "Pollito",
+"tipo": "notificacion",
+"tags": "pollito pascua easter granja animales",
+"duracion": 1.4,
+"autor": "ImaginArt",
+"mot": [
+"pascua",
+"animales"
+]
+},
+{
+"id": "toque-burbujas",
+"titulo": "Burbujas",
+"tipo": "notificacion",
+"tags": "burbujas mar pez oceano agua ocean",
+"duracion": 1.9,
+"autor": "ImaginArt",
+"mot": [
+"oceano"
+]
+},
+{
+"id": "toque-trompeta",
+"titulo": "Trompetas reales",
+"tipo": "notificacion",
+"tags": "reyes corona trompeta deporte victoria",
+"duracion": 2.9,
+"autor": "ImaginArt",
+"mot": [
+"reyes",
+"deporte"
+]
+},
+{
+"id": "toque-metro",
+"titulo": "Próxima estación",
+"tipo": "notificacion",
+"tags": "ciudad metro estacion aeropuerto city",
+"duracion": 2.5,
+"autor": "ImaginArt",
+"mot": [
+"ciudades"
+]
+},
+{
+"id": "toque-galeria",
+"titulo": "Galería de arte",
+"tipo": "notificacion",
+"tags": "arte museo piano elegante",
+"duracion": 2.4,
+"autor": "ImaginArt",
+"mot": [
+"arte",
+"musica"
+]
 },
 {
 "id": "android-ringtone-andromeda",

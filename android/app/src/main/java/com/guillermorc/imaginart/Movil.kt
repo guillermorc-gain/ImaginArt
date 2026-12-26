@@ -44,9 +44,13 @@ object Movil {
             .put("ancho", w).put("alto", h).put("densidad", c.resources.displayMetrics.density.toDouble())
             .put("materialYou", Build.VERSION.SDK_INT >= 31)
             .put("bloqueo", wm.isSetWallpaperAllowed && wm.isWallpaperSupported)
-            .put("inicio", inicio ?: "").put("esInicio", inicio == c.packageName)
+            .put("inicio", inicio ?: "").put("esInicio", inicio == c.packageName).put("inicioAntes", inicioAntes(c))
             .put("tiendaTemas", TIENDAS.firstOrNull { instalada(c, it) } ?: JSONObject.NULL)
     }
+
+    /** El nombre de la pantalla de inicio que tenías antes de la de ImaginArt (hay móviles con varias). */
+    private fun inicioAntes(c: Context): String = c.getSharedPreferences("movil", Context.MODE_PRIVATE).getString("inicioAntes", null)
+        ?.let { p -> runCatching { c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(p, 0)).toString() }.getOrNull() } ?: ""
 
     private fun activarInicio(c: Context, si: Boolean) = c.packageManager.setComponentEnabledSetting(ComponentName(c, InicioActivity::class.java),
         if (si) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
@@ -62,6 +66,7 @@ object Movil {
 
     /** La pantalla de Android para elegir la pantalla de inicio (ImaginArt o la del móvil). */
     fun elegirInicio(a: Activity) {
+        inicioActual(a)?.takeIf { it != a.packageName }?.let { a.getSharedPreferences("movil", Context.MODE_PRIVATE).edit().putString("inicioAntes", it).apply() }
         activarInicio(a, true)
         runCatching { a.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }.onFailure {
             runCatching { a.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }

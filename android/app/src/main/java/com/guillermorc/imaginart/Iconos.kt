@@ -73,7 +73,7 @@ object Iconos {
         d.setBounds(0, 0, t, t); d.draw(Canvas(b)); return b
     }
 
-    private fun deDataUrl(s: String): Bitmap? = runCatching { val b = Base64.decode(s.substringAfter(","), Base64.DEFAULT); BitmapFactory.decodeByteArray(b, 0, b.size) }.getOrNull()
+    fun deDataUrl(s: String): Bitmap? = runCatching { val b = Base64.decode(s.substringAfter(","), Base64.DEFAULT); BitmapFactory.decodeByteArray(b, 0, b.size) }.getOrNull()
 
     suspend fun guardar(c: Context, pack: String, iconos: JSONObject): JSONObject = withContext(Dispatchers.IO) {
         val nombre = pack.replace(Regex("[^A-Za-z0-9_-]"), "").ifBlank { "pack" }

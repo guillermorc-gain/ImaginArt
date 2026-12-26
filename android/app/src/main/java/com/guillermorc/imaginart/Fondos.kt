@@ -8,7 +8,11 @@ import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.Rect
+import android.content.Intent
 import android.graphics.drawable.BitmapDrawable
+import android.os.Build
+import android.os.Environment
+import android.provider.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -17,7 +21,7 @@ import java.io.File
 /**
  * El fondo de pantalla: la imagen se descarga en su calidad original, se recorta justo a la pantalla de este móvil
  * (por el punto que se eligió), se escala con filtrado de alta calidad y se le aplica el filtro de la versión del tema
- * (vivo, noche, pastel, duotono). Antes de cambiarlo por primera vez se guarda una copia del que había.
+ * (vivo, noche, pastel, duotono). Antes de cambiarlo se guarda una copia del que había.
  */
 object Fondos {
     private fun original(c: Context, cual: String) = File(c.filesDir, "original/fondo-$cual.png")
@@ -36,6 +40,7 @@ object Fondos {
         runCatching { wm.suggestDesiredDimensions(w, h) }
         val cual = when (donde) { "inicio" -> WallpaperManager.FLAG_SYSTEM; "bloqueo" -> WallpaperManager.FLAG_LOCK; else -> WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK }
         wm.setBitmap(final, null, true, cual)
+        apuntarMio(c, when (donde) { "inicio" -> listOf("inicio"); "bloqueo" -> listOf("bloqueo"); else -> listOf("inicio", "bloqueo") })
         JSONObject().put("ok", true).put("ancho", w).put("alto", h).put("original", "${img.width}x${img.height}")
     }
 
@@ -78,35 +83,111 @@ object Fondos {
         return res
     }
 
-    /**
-     * Copia del fondo que hay ahora (para volver a él). Android 13 o más no deja leerlo a las apps: entonces se volverá
-     * al fondo de fábrica de la marca.
-     */
-    suspend fun guardarOriginal(c: Context): JSONObject = withContext(Dispatchers.IO) {
-        val wm = WallpaperManager.getInstance(c)
-        var ok = false
-        for ((cual, flag) in listOf("inicio" to WallpaperManager.FLAG_SYSTEM, "bloqueo" to WallpaperManager.FLAG_LOCK)) {
-            runCatching {
+    // ---------- El fondo de antes ----------
+    // Se guarda el que hay justo antes de que ImaginArt lo cambie, también si entre medias lo cambiaste tú: el número que
+    // Android le da a cada fondo dice si el de ahora lo puso ImaginArt.
+    private fun prefs(c: Context) = c.getSharedPreferences("fondos", Context.MODE_PRIVATE)
+    private fun flag(p: String) = if (p == "inicio") WallpaperManager.FLAG_SYSTEM else WallpaperManager.FLAG_LOCK
+    private fun numero(c: Context, p: String) = runCatching { WallpaperManager.getInstance(c).getWallpaperId(flag(p)) }.getOrDefault(-1)
+    private fun esMio(c: Context, p: String) = prefs(c).let { it.contains("mio_$p") && it.getInt("mio_$p", -1) == numero(c, p) }
+    private fun apuntarMio(c: Context, partes: List<String>) = prefs(c).edit().apply { partes.forEach { putInt("mio_$it", numero(c, it)) } }.apply()
+
+    /** ¿Deja Android leer el fondo? Desde Android 13, solo con «Acceso a todos los archivos». */
+    fun puedeLeer(c: Context) = if (Build.VERSION.SDK_INT >= 33) Environment.isExternalStorageManager()
+        else c.checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    private fun leer(c: Context, p: String): Boolean {
+        val wm = WallpaperManager.getInstance(c); val destino = original(c, p).apply { parentFile?.mkdirs() }
+        val nuevo = File(destino.path + ".nuevo")
+        // El archivo tal cual, sin perder calidad; si la marca no lo da, lo que se ve
+        @Suppress("MissingPermission")
+        val ok = runCatching { wm.getWallpaperFile(flag(p))?.let { d -> android.os.ParcelFileDescriptor.AutoCloseInputStream(d).use { e -> nuevo.outputStream().use { e.copyTo(it) } }; nuevo.length() > 0 } ?: false }.getOrDefault(false)
+            || (p == "inicio" && runCatching {
                 @Suppress("MissingPermission", "DEPRECATION")
-                val d = (if (android.os.Build.VERSION.SDK_INT >= 34) wm.getDrawable(flag) else if (flag == WallpaperManager.FLAG_SYSTEM) wm.drawable else null) as? BitmapDrawable
-                d?.bitmap?.let { b -> original(c, cual).apply { parentFile?.mkdirs() }.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }; ok = true }
-            }
-        }
-        JSONObject().put("ok", ok)
+                (wm.drawable as? BitmapDrawable)?.bitmap?.let { b -> nuevo.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }; true } ?: false
+            }.getOrDefault(false))
+        if (ok) { destino.delete(); nuevo.renameTo(destino) } else nuevo.delete()
+        return ok
     }
 
-    /** Vuelve al fondo de antes (si se guardó) o al de fábrica. */
-    suspend fun restaurar(c: Context, donde: String): JSONObject = withContext(Dispatchers.IO) {
-        val wm = WallpaperManager.getInstance(c)
-        val partes = when (donde) { "inicio" -> listOf("inicio"); "bloqueo" -> listOf("bloqueo"); else -> listOf("inicio", "bloqueo") }
-        var deFabrica = false
-        for (p in partes) {
-            val flag = if (p == "inicio") WallpaperManager.FLAG_SYSTEM else WallpaperManager.FLAG_LOCK
-            val f = original(c, p)
-            if (f.exists()) android.graphics.BitmapFactory.decodeFile(f.path)?.let { wm.setBitmap(it, null, true, flag) }
-            else if (p == "bloqueo" && original(c, "inicio").exists()) android.graphics.BitmapFactory.decodeFile(original(c, "inicio").path)?.let { wm.setBitmap(it, null, true, flag) }
-            else { wm.clear(flag); deFabrica = true }
+    /**
+     * Guarda el fondo que hay, si no lo puso ImaginArt. Responde qué falta: { listo } o { permiso: false } (Android no
+     * deja leerlo todavía: la página lo pide o deja elegir la foto a mano).
+     */
+    suspend fun guardarAntes(c: Context): JSONObject = withContext(Dispatchers.IO) {
+        val wm = WallpaperManager.getInstance(c); val p = prefs(c)
+        if (esMio(c, "inicio") && esMio(c, "bloqueo")) return@withContext estado(c).put("listo", true)
+        // Un fondo animado no es una foto: se apunta cuál era
+        val vivo = runCatching { wm.wallpaperInfo?.component?.flattenToString() }.getOrNull()
+        var falta = false
+        for (parte in listOf("inicio", "bloqueo")) {
+            if (esMio(c, parte)) continue
+            val n = numero(c, parte)
+            // Ya está guardado (o elegido a mano) el que hay ahora
+            if (p.getString("antes_$parte", null) != null && p.getInt("de_$parte", -2) == n) continue
+            val que = when {
+                parte == "bloqueo" && n < 0 -> "igual" // el mismo que el de inicio
+                parte == "inicio" && vivo != null -> "vivo:$vivo"
+                puedeLeer(c) && leer(c, parte) -> "foto"
+                else -> { falta = true; continue }
+            }
+            p.edit().putString("antes_$parte", que).putInt("de_$parte", n).apply()
         }
-        JSONObject().put("ok", true).put("deFabrica", deFabrica)
+        if (falta && puedeLeer(c)) falta = false // con permiso y aun así no se deja: no se insiste
+        estado(c).put("listo", !falta).put("permiso", puedeLeer(c))
+    }
+
+    /** El fondo de antes, elegido a mano (una foto de la galería), para inicio y bloqueo. */
+    suspend fun elegirAntes(c: Context, url: String): JSONObject = withContext(Dispatchers.IO) {
+        original(c, "inicio").apply { parentFile?.mkdirs() }.writeBytes(Red.bytes(c, url)); original(c, "bloqueo").delete()
+        prefs(c).edit().putString("antes_inicio", "foto").putString("antes_bloqueo", "igual").putInt("de_inicio", numero(c, "inicio")).putInt("de_bloqueo", numero(c, "bloqueo")).apply()
+        estado(c)
+    }
+
+    /** Lo que hay guardado: { inicio: 'foto' | 'vivo' | '', bloqueo, vista (en pequeño) }. */
+    suspend fun estado(c: Context): JSONObject = withContext(Dispatchers.IO) {
+        // La copia de las primeras versiones
+        if (!prefs(c).contains("antes_inicio") && original(c, "inicio").exists()) prefs(c).edit().putString("antes_inicio", "foto").putString("antes_bloqueo", if (original(c, "bloqueo").exists()) "foto" else "igual").apply()
+        val r = JSONObject()
+        for (parte in listOf("inicio", "bloqueo")) {
+            r.put(parte, prefs(c).getString("antes_$parte", "").orEmpty().substringBefore(':'))
+            val f = original(c, parte)
+            if (f.exists()) runCatching {
+                val b = Fotos.cargar(f.readBytes(), 300, 600, f); val k = 300f / b.width
+                val s = java.io.ByteArrayOutputStream(); Bitmap.createScaledBitmap(b, 300, (b.height * k).toInt().coerceAtLeast(1), true).compress(Bitmap.CompressFormat.JPEG, 82, s)
+                r.put("vista_$parte", "data:image/jpeg;base64," + android.util.Base64.encodeToString(s.toByteArray(), android.util.Base64.NO_WRAP))
+            }
+        }
+        r.put("puedeLeer", puedeLeer(c)).put("mio", esMio(c, "inicio") || esMio(c, "bloqueo"))
+    }
+
+    /**
+     * Vuelve al fondo que había antes de ImaginArt. Si no se guardó no toca nada y lo dice ({ sinCopia }): el de fábrica
+     * solo se pone si se pide (fabrica).
+     */
+    suspend fun restaurar(c: Context, fabrica: Boolean): JSONObject = withContext(Dispatchers.IO) {
+        val wm = WallpaperManager.getInstance(c); val p = prefs(c); estado(c)
+        val partes = listOf("inicio", "bloqueo")
+        if (fabrica) { runCatching { wm.clear(WallpaperManager.FLAG_SYSTEM) }; runCatching { wm.clear(WallpaperManager.FLAG_LOCK) }; p.edit().remove("mio_inicio").remove("mio_bloqueo").apply(); return@withContext JSONObject().put("ok", true).put("deFabrica", true) }
+        val antes = partes.associateWith { p.getString("antes_$it", "").orEmpty() }
+        if (antes["inicio"].isNullOrEmpty()) return@withContext JSONObject().put("ok", false).put("sinCopia", true)
+        val vivo = antes["inicio"]!!.takeIf { it.startsWith("vivo:") }?.removePrefix("vivo:")
+        val otro = antes["bloqueo"] == "foto" && original(c, "bloqueo").exists()
+        // Si el de bloqueo era el mismo, la misma foto en los dos (quitarlo pondría en algunas marcas el de fábrica)
+        if (vivo == null) original(c, "inicio").inputStream().use { wm.setStream(it, null, true, if (otro) WallpaperManager.FLAG_SYSTEM else WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK) }
+        if (otro) original(c, "bloqueo").inputStream().use { wm.setStream(it, null, true, WallpaperManager.FLAG_LOCK) }
+        // Lo que hay ahora vuelve a ser lo tuyo
+        p.edit().remove("mio_inicio").remove("mio_bloqueo").putInt("de_inicio", numero(c, "inicio")).putInt("de_bloqueo", numero(c, "bloqueo")).apply()
+        // Un fondo animado solo lo puede poner la persona: se abre el suyo, con el botón de Android
+        if (vivo != null) withContext(Dispatchers.Main) { runCatching {
+            c.startActivity(Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, android.content.ComponentName.unflattenFromString(vivo)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+        JSONObject().put("ok", true).put("vivo", vivo != null)
+    }
+
+    /** Abre el permiso de Android para poder leer el fondo que hay. */
+    fun pedirPermiso(a: MainActivity) {
+        if (Build.VERSION.SDK_INT >= 33) runCatching { a.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, android.net.Uri.parse("package:${a.packageName}"))) }
+            .onFailure { runCatching { a.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) } }
+        else a.requestPermissions(arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE), 7)
     }
 }

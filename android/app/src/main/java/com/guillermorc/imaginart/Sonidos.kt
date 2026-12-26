@@ -14,7 +14,7 @@ import org.json.JSONObject
 
 /**
  * Tonos de llamada, notificaciones y alarma. El sonido se guarda en la carpeta de tonos del móvil (Ringtones,
- * Notifications o Alarms › ImaginArt) y se pone por defecto. La primera vez se apunta el que había, para volver a él.
+ * Notifications o Alarms › ImaginArt) y se pone por defecto. Antes de cambiarlo se apunta el que había, para volver a él.
  * Android pide a la persona el permiso «Modificar ajustes del sistema» una vez.
  */
 object Sonidos {
@@ -59,10 +59,11 @@ object Sonidos {
         val uri = c.contentResolver.insert(coleccion, valores) ?: throw IllegalStateException("No se pudo guardar el sonido")
         c.contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
         if (Build.VERSION.SDK_INT >= 29) c.contentResolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
-        // El que había, la primera vez
-        val p = prefs(c)
-        if (!p.contains("original_$t")) p.edit().putString("original_$t", RingtoneManager.getActualDefaultRingtoneUri(c, tipo(t))?.toString() ?: "").apply()
+        // El que había antes de ImaginArt (también si entre medias lo cambiaste tú)
+        val p = prefs(c); val ahora = RingtoneManager.getActualDefaultRingtoneUri(c, tipo(t))?.toString() ?: ""
+        if (!p.contains("original_$t") || (p.contains("puesto_$t") && p.getString("puesto_$t", "") != ahora)) p.edit().putString("original_$t", ahora).apply()
         RingtoneManager.setActualDefaultRingtoneUri(c, tipo(t), uri)
+        p.edit().putString("puesto_$t", uri.toString()).apply()
         JSONObject().put("ok", true).put("uri", uri.toString())
     }
 
@@ -76,7 +77,7 @@ object Sonidos {
         for (t in listOf("llamada", "notificacion", "alarma")) {
             val o = p.getString("original_$t", null) ?: continue
             RingtoneManager.setActualDefaultRingtoneUri(c, tipo(t), o.takeIf { it.isNotBlank() }?.let { Uri.parse(it) })
-            p.edit().remove("original_$t").apply(); n++
+            p.edit().remove("original_$t").remove("puesto_$t").apply(); n++
         }
         JSONObject().put("ok", true).put("n", n)
     }

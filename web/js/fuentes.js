@@ -5,7 +5,7 @@
 
 import { pedirJson } from './nativo.js';
 import { traducir, porPalabras } from './idiomas.js';
-import { temaDe, planConocido } from './ideas.js';
+import { temaDe, planConocido, norma } from './ideas.js';
 
 const q = encodeURIComponent;
 const mezclar = (listas) => { const r = []; const max = Math.max(0, ...listas.map((l) => l.length)); for (let i = 0; i < max; i++) for (const l of listas) if (l[i]) r.push(l[i]); return r; };
@@ -59,33 +59,65 @@ export function urlPara(img, anchoPantalla = 1440, altoPantalla = 3200) {
   return img.url;
 }
 
-async function wallhaven(texto, { pagina = 1, vertical = true } = {}) {
-  const d = await pedirJson(`https://wallhaven.cc/api/v1/search?q=${q(texto)}&categories=110&purity=100&sorting=relevance&page=${pagina}${vertical ? '&ratios=portrait&atleast=1080x1920' : '&atleast=1920x1080'}`);
-  return (d.data || []).map((w) => ({ id: `wh-${w.id}`, url: w.path, vista: w.thumbs?.large || w.thumbs?.original, ancho: w.dimension_x, alto: w.dimension_y,
+// El anime solo sale si se pide («Navidad anime», «Naruto»): en Wallhaven es más de la mitad de lo que hay de casi todo
+const PALABRAS_ANIME = /\b(anime|animes|manga|mangas|otaku|kawaii|chibi|waifu)\b/gi;
+const SERIES_ANIME = /\b(naruto|sasuke|goku|vegeta|dragon ball|one piece|luffy|zoro|pokemon|pikachu|ghibli|totoro|evangelion|sailor moon|demon slayer|kimetsu|jujutsu|attack on titan|shingeki|bleach|death note|my hero academia|boku no hero|hatsune miku|genshin|chainsaw man|spy x family|tokyo ghoul|sword art online|chihiro|mononoke)\b/i;
+/** ¿Se pide anime? 'solo' (lo dice), 'serie' (es una serie o un personaje) o '' (nada de anime). */
+export const pideAnime = (texto) => (norma(texto).match(PALABRAS_ANIME) ? 'solo' : SERIES_ANIME.test(norma(texto)) ? 'serie' : '');
+const sinAnime = (texto) => String(texto).replace(PALABRAS_ANIME, ' ').replace(/\s+/g, ' ').trim();
+// Fotos que en Wallhaven tienen la etiqueta de un tema y no lo son (vistas a mano: no hay otra forma de saberlo)
+const MAL_ETIQUETADAS = new Set(['72zkky', 'p8v33e']);
+// De animales, fotos de verdad: si no, «gatos» trae a Catwoman y dibujos en los que sale un gato en una esquina
+const FUERA_DIBUJOS = ' -"digital art" -artwork -illustration -drawing -comics -"fantasy art"';
+const FUERA_ANIME = '-anime -manga -"anime girls" -"fan art" -"video games"';
+
+/** vertical: true, false (solo horizontales) o null (de las dos, con el alto de una pantalla). anime: '' (se quitan también las etiquetas de anime que hay en «general»), 'solo' o 'serie'. sinGente: sin retratos. */
+async function wallhaven(texto, { pagina = 1, vertical = true, anime = '', sinGente = false, soloFotos = false } = {}) {
+  const busca = anime ? texto : `${texto} ${FUERA_ANIME}${sinGente ? ' -women -men -model -cosplay -superheroines' : ''}${soloFotos ? FUERA_DIBUJOS : ''}`;
+  const d = await pedirJson(`https://wallhaven.cc/api/v1/search?q=${q(busca)}&categories=${{ solo: '010', serie: '110' }[anime] || '100'}&purity=100&sorting=relevance&page=${pagina}${vertical === null ? '&atleast=1080x1920' : vertical ? '&ratios=portrait&atleast=1080x1920' : '&ratios=landscape&atleast=2560x1440'}`);
+  return (d.data || []).filter((w) => !MAL_ETIQUETADAS.has(w.id)).map((w) => ({ id: `wh-${w.id}`, url: w.path, vista: w.thumbs?.large || w.thumbs?.original, ancho: w.dimension_x, alto: w.dimension_y,
     titulo: texto, autor: '', licencia: 'Wallhaven', enlace: w.url, fuente: 'Wallhaven', colores: w.colors || [], favoritos: w.favorites || 0, tam: null }));
 }
 
-async function commons(texto, { pagina = 0, ancho = 1440 } = {}) {
-  const busca = `${texto} filetype:bitmap filew:>1000 fileh:>1300`;
+// Lo que habla de lo buscado pero no vale de fondo de pantalla: mapas, documentos, placas, fotos de actos, planos 360°…
+const NO_FONDO = /\b(maps?|mapa|diagram|chart|logo|stamps?|postage|banknotes?|documents?|newspaper|magazine|book cover|postcards?|poster|scan|scanned|plaque|memorial|signature|coat of arms|screenshot|schematic|herbarium|specimens?|x-ray|court|juror|parade|pageant|conference|meeting|politicians?|portraits? of|cropped|panosphere|360|flood|truce|geograph|christmas island|playground|bike rack|supermarket|advertis\w*|flyer|invitation|sheet music|manuscript|dinner|meal|cuisine|store|shop|mall|billboard|people of|group photo|ceremony|school|museum exhibit)\b/i;
+const raiz = (w) => (w.length > 4 ? w.replace(/(ies|es|s|y|e)$/, '') : w);
+const palabrasDe = (t) => norma(t).split(/[^a-z0-9\u0400-\uffff]+/).filter((w) => w.length > 2 || /\d/.test(w)).map(raiz);
+/** Las que de verdad son de lo que se busca: su título o sus etiquetas nombran casi todo lo escrito y no son un mapa, un cartel… */
+function delTema(lista, textos) {
+  const buscas = textos.map(palabrasDe).filter((l) => l.length);
+  const pedidoRaro = textos.some((t) => NO_FONDO.test(norma(t)));
+  return lista.filter((im) => {
+    const de = `${im.titulo} ${im.etiquetas || ''}`; const l = palabrasDe(de);
+    if (!pedidoRaro && NO_FONDO.test(norma(de))) return false;
+    return !buscas.length || buscas.some((b) => b.filter((w) => l.some((x) => x === w || (w.length > 3 && x.startsWith(w)))).length >= Math.ceil(b.length * 0.6));
+  });
+}
+
+/** selecta: solo las que Commons ha escogido por su calidad (las demás son fotos sueltas de cualquiera y cualquier cosa). */
+async function commons(texto, { pagina = 0, ancho = 1440, selecta = true } = {}) {
+  const busca = `${texto} ${selecta ? 'incategory:"Quality images|Featured pictures on Wikimedia Commons" ' : ''}filetype:bitmap filew:>1000 fileh:>1300`;
   const d = await pedirJson(`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=40&gsroffset=${pagina * 40}`
-    + `&gsrsearch=${q(busca)}&prop=imageinfo&iiprop=url|size|extmetadata|mime&iiurlwidth=500&iiextmetadatafilter=Artist|LicenseShortName|Assessments|ImageDescription`);
+    + `&gsrsearch=${q(busca)}&prop=imageinfo&iiprop=url|size|extmetadata|mime&iiurlwidth=500&iiextmetadatafilter=Artist|LicenseShortName|Assessments|ImageDescription|Categories`);
   if (d.error) throw new Error(d.error.code || 'Commons'); // responde 200 aunque esté saturado
   const paginas = Object.values(d.query?.pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
-  return paginas.map((p) => {
+  return delTema(paginas.map((p) => {
     const i = p.imageinfo?.[0]; if (!i || !/image\/(jpeg|png|webp|tiff)/.test(i.mime)) return null;
     const m = i.extmetadata || {};
     const destacada = /featured|quality|valued/i.test(m.Assessments?.value || '');
     return { id: `cm-${p.pageid}`, url: i.url, vista: vistaCommons(i.thumburl, 500, i.width), ancho: i.width, alto: i.height, titulo: textoPlano(m.ImageDescription?.value).slice(0, 120) || p.title.replace(/^File:|\.\w+$/g, ''),
-      autor: textoPlano(m.Artist?.value).slice(0, 80), licencia: m.LicenseShortName?.value || 'Libre', enlace: i.descriptionurl, fuente: 'Wikimedia Commons', destacada, tam: 'commons', ancho0: ancho };
-  }).filter(Boolean);
+      autor: textoPlano(m.Artist?.value).slice(0, 80), licencia: m.LicenseShortName?.value || 'Libre', enlace: i.descriptionurl, fuente: 'Wikimedia Commons', destacada, tam: 'commons', ancho0: ancho,
+      etiquetas: `${p.title.replace(/^File:|\.\w+$/g, '')} ${textoPlano(m.Categories?.value).replace(/\|/g, ' ')}` };
+  }).filter(Boolean), [texto]);
 }
 
 // Sin cuenta, Openverse no deja pedir más de 20 por página (con más responde con un error)
-async function openverse(texto, { pagina = 1 } = {}) {
-  const d = await pedirJson(`https://api.openverse.org/v1/images/?q=${q(texto)}&page_size=20&page=${pagina}&size=large&mature=false&excluded_source=wikimedia`);
-  return (d.results || []).filter((r) => r.url && (!r.width || Math.max(r.width, r.height) >= 1400)).map((r) => ({ id: `ov-${r.id}`, url: r.url, vista: r.thumbnail || r.url,
+async function openverse(texto, { pagina = 1, alta = false } = {}) {
+  const d = await pedirJson(`https://api.openverse.org/v1/images/?q=${q(texto)}&page_size=20&page=${pagina}&size=large&category=photograph&mature=false&excluded_source=wikimedia${alta ? '&aspect_ratio=tall' : ''}`);
+  return delTema((d.results || []).filter((r) => r.url && (!r.width || Math.max(r.width, r.height) >= 1400)).map((r) => ({ id: `ov-${r.id}`, url: r.url, vista: r.thumbnail || r.url,
     ancho: r.width || 0, alto: r.height || 0, titulo: r.title || texto, autor: r.creator || '', licencia: `${(r.license || '').toUpperCase()} ${r.license_version || ''}`.trim(),
-    enlace: r.foreign_landing_url, fuente: r.provider ? `Openverse · ${r.provider}` : 'Openverse', tam: null }));
+    enlace: r.foreign_landing_url, fuente: r.provider ? `Openverse · ${r.provider}` : 'Openverse', tam: null,
+    etiquetas: (r.tags || []).map((e) => e.name).join(' ') })), [texto]);
 }
 
 async function nasa(texto, pagina = 1) {
@@ -93,22 +125,23 @@ async function nasa(texto, pagina = 1) {
   return (d.collection?.items || []).map((it) => {
     const m = it.data?.[0] || {}; const vista = it.links?.[0]?.href; if (!vista) return null;
     return { id: `na-${m.nasa_id}`, url: vista.replace(/~(thumb|medium|small)\.jpg$/, '~orig.jpg'), vista: vista.replace(/~thumb\.jpg$/, '~medium.jpg'), ancho: 0, alto: 0,
-      titulo: m.title || texto, autor: m.photographer || m.center || 'NASA', licencia: 'Dominio público (NASA)', enlace: `https://images.nasa.gov/details/${m.nasa_id}`, fuente: 'NASA', tam: null };
+      titulo: m.title || texto, etiquetas: (m.keywords || []).join(' '), autor: m.photographer || m.center || 'NASA', licencia: 'Dominio público (NASA)', enlace: `https://images.nasa.gov/details/${m.nasa_id}`, fuente: 'NASA', tam: null };
   }).filter(Boolean);
 }
 
 async function artic(texto, pagina = 1) {
-  const d = await pedirJson(`https://api.artic.edu/api/v1/artworks/search?q=${q(texto)}&query[term][is_public_domain]=true&fields=id,title,image_id,artist_title,thumbnail&limit=16&page=${pagina}`);
-  return (d.data || []).filter((a) => a.image_id).map((a) => ({ id: `ai-${a.id}`, url: `https://www.artic.edu/iiif/2/${a.image_id}/full/3000,/0/default.jpg`,
+  const d = await pedirJson(`https://api.artic.edu/api/v1/artworks/search?q=${q(texto)}&query[term][is_public_domain]=true&fields=id,title,image_id,artist_title,thumbnail,subject_titles,style_title&limit=16&page=${pagina}`);
+  return delTema((d.data || []).filter((a) => a.image_id).map((a) => ({ id: `ai-${a.id}`, url: `https://www.artic.edu/iiif/2/${a.image_id}/full/3000,/0/default.jpg`,
     vista: `https://www.artic.edu/iiif/2/${a.image_id}/full/843,/0/default.jpg`, ancho: a.thumbnail?.width || 0, alto: a.thumbnail?.height || 0, titulo: a.title, autor: a.artist_title || '',
-    licencia: 'Dominio público', enlace: `https://www.artic.edu/artworks/${a.id}`, fuente: 'Art Institute of Chicago', tam: 'iiif' }));
+    licencia: 'Dominio público', enlace: `https://www.artic.edu/artworks/${a.id}`, fuente: 'Art Institute of Chicago', tam: 'iiif',
+    etiquetas: [...(a.subject_titles || []), a.style_title || '', a.artist_title || ''].join(' ') })), [texto]);
 }
 
 async function cleveland(texto, pagina = 1) {
   const d = await pedirJson(`https://openaccess-api.clevelandart.org/api/artworks/?q=${q(texto)}&has_image=1&cc0=1&limit=16&skip=${(pagina - 1) * 16}`);
-  return (d.data || []).map((a) => { const im = a.images?.print || a.images?.web; if (!im?.url) return null;
+  return delTema((d.data || []).map((a) => { const im = a.images?.print || a.images?.web; if (!im?.url) return null;
     return { id: `cl-${a.id}`, url: im.url, vista: a.images?.web?.url || im.url, ancho: Number(im.width) || 0, alto: Number(im.height) || 0, titulo: a.title, autor: a.creators?.[0]?.description || '',
-      licencia: 'CC0', enlace: a.url, fuente: 'Cleveland Museum of Art', tam: null }; }).filter(Boolean);
+      licencia: 'CC0', enlace: a.url, fuente: 'Cleveland Museum of Art', tam: null, etiquetas: a.creators?.[0]?.description || '' }; }).filter(Boolean), [texto]);
 }
 
 /** Qué tan bien queda una imagen de fondo en esta pantalla (0 a 1): resolución, forma y si es «destacada». */
@@ -118,7 +151,7 @@ export function nota(img, pantalla) {
   const k = Math.min(img.ancho / W, img.alto / H); // ¿llega a la resolución de la pantalla?
   const resol = Math.min(1, k);
   const forma = Math.min(img.alto / img.ancho, H / W) / Math.max(img.alto / img.ancho, H / W); // vertical = 1
-  return 0.55 * resol + 0.3 * (0.35 + 0.65 * forma) + (img.destacada ? 0.15 : 0) + Math.min(0.08, (img.favoritos || 0) / 5000);
+  return 0.55 * resol + 0.3 * (0.35 + 0.65 * forma) + (img.destacada ? 0.15 : 0) + Math.min(0.14, Math.log10(1 + (img.favoritos || 0)) / 18);
 }
 
 const conLimite = (promesa, ms = 15_000) => { let t; return Promise.race([promesa, new Promise((_, mal) => { t = setTimeout(() => mal(new Error('tarda demasiado')), ms); })]).finally(() => clearTimeout(t)); };
@@ -153,24 +186,32 @@ function variadas(grupos) {
  * los temas que crea sola).
  */
 export async function buscarImagenes(texto, { pantalla, fuentes = null, pagina = 1, idioma = 'es', ligera = false } = {}) {
-  const { t, en, variantes, conocido } = await planDe(texto, idioma);
+  const anime = pideAnime(texto);
+  const { t, en, variantes, conocido } = await planDe(anime === 'solo' ? sinAnime(texto) || 'anime' : texto, idioma);
   const usar = (id) => !fuentes || fuentes.includes(id);
-  const extra = ligera ? [] : [0, 1, 2].map((i) => variantes[(pagina - 1) * 3 + i]).filter(Boolean);
+  const extra = ligera ? [] : [0, 1, 2, 3].map((i) => variantes[(pagina - 1) * 4 + i]).filter(Boolean);
   const buscarEn = async (lista) => {
     const res = await Promise.allSettled(lista.filter(Boolean).map((p) => conLimite(p)));
     return { grupos: res.filter((r) => r.status === 'fulfilled').map((r) => r.value), fallos: res.filter((r) => r.status === 'rejected').length, total: res.length };
   };
+  // De lo conocido («Navidad»), paisajes y cosas; las fotos con gente salen si se busca algo concreto
+  const soloFotos = ['gatos', 'perros', 'animales'].includes(temaDe(texto)?.id);
+  const wh = (x, o = {}) => usar('wallhaven') && wallhaven(x, { anime, sinGente: !!conocido, soloFotos, ...o });
+  // Las demás páginas no tienen anime: solo mezclarían otras cosas
+  const cm = (x, o) => !anime && usar('commons') && commons(x, o);
+  const ov = (x, o) => !anime && usar('openverse') && openverse(x, o);
   const espacio = /espacio|space|galax|planet|nebul|luna|moon|mars|marte|tierra|earth|estrell|star|cohete|rocket|astron|nasa|aurora|eclips|cosmo|univers/i.test(`${texto} ${en}`);
   let r = await buscarEn([
-    usar('wallhaven') && wallhaven(en, { pagina }),
-    usar('commons') && commons(en, { pagina: pagina - 1, ancho: pantalla?.ancho }),
-    !ligera && usar('openverse') && openverse(en, { pagina }),
+    wh(en, { pagina }),
+    conocido && !anime && wh(en, { pagina, vertical: false }), // en 2K o más: recortadas al alto del móvil siguen nítidas
+    cm(en, { pagina: pagina - 1, ancho: pantalla?.ancho }),
+    !ligera && ov(en, { pagina, alta: true }),
     // Lo escrito en tu idioma, aparte (juntas, Commons exige que la foto tenga todas las palabras)
-    !ligera && !conocido && usar('commons') && t.local && t.local.toLowerCase() !== en.toLowerCase() && commons(t.local, { pagina: pagina - 1 }),
-    ...extra.flatMap((v, i) => [usar('wallhaven') && wallhaven(v), i < 2 && usar('commons') && commons(v), i === 2 && usar('openverse') && openverse(v)]),
-    !ligera && usar('nasa') && espacio && nasa(en, pagina),
-    !ligera && usar('artic') && artic(en, pagina),
-    !ligera && usar('cleveland') && cleveland(en, pagina),
+    !ligera && !conocido && t.local && t.local.toLowerCase() !== en.toLowerCase() && cm(t.local, { pagina: pagina - 1 }),
+    ...extra.flatMap((v, i) => [wh(v, { vertical: null }), i < 2 && cm(v), i === 2 && ov(v)]),
+    !ligera && !anime && usar('nasa') && espacio && nasa(en, pagina),
+    !ligera && !anime && usar('artic') && artic(en, pagina),
+    !ligera && !anime && usar('cleveland') && cleveland(en, pagina),
   ]);
   const cuantas = () => sinRepetir(r.grupos.flat()).length;
   // Pocas: se piden también horizontales (se recortan), con menos palabras («ferrari 812» → «ferrari») y, si lo escrito
@@ -178,19 +219,21 @@ export async function buscarImagenes(texto, { pantalla, fuentes = null, pagina =
   if (cuantas() < (ligera ? 4 : 24) && (pagina === 1 || !ligera)) {
     const palabras = en.split(/\s+/);
     const corta = palabras.length > 1 && /\d/.test(palabras[palabras.length - 1]) ? palabras.slice(0, -1).join(' ') : palabras.slice(0, 2).join(' ');
-    const tema = conocido ? null : temaDe(texto);
+    const tema = variantes.length || anime ? null : temaDe(texto);
     const escenas = tema ? [tema.en, ...tema.ideas.slice((pagina - 1) * 3, pagina * 3).map((x) => x.en)] : [];
     const mas = await buscarEn([
-      usar('wallhaven') && wallhaven(en, { vertical: false, pagina }),
-      ligera && usar('openverse') && openverse(en),
-      corta !== en && usar('wallhaven') && wallhaven(corta, { pagina }),
-      corta !== en && usar('commons') && commons(corta, { pagina: pagina - 1 }),
-      !ligera && corta !== en && usar('openverse') && openverse(corta, { pagina }),
+      (!conocido || anime) && wh(en, { vertical: false, pagina }),
+      ligera && ov(en),
+      !ligera && !conocido && cm(en, { pagina: pagina - 1, selecta: false }),
+      corta !== en && wh(corta, { pagina, vertical: null }),
+      corta !== en && cm(corta, { pagina: pagina - 1 }),
+      !ligera && ov(corta, { pagina }),
     ]);
-    const parecidas = await buscarEn(escenas.flatMap((v, i) => [usar('wallhaven') && wallhaven(v, { pagina: i ? 1 : pagina }), i < 2 && usar('commons') && commons(v, { pagina: i ? 0 : pagina - 1 })]));
+    const parecidas = await buscarEn(escenas.flatMap((v, i) => [wh(v, { pagina: i ? 1 : pagina, vertical: null }), i < 2 && cm(v, { pagina: i ? 0 : pagina - 1 })]));
     // Casi nada: al menos, lo principal (traducido palabra a palabra va delante, «castle vintage»; en inglés, detrás, «golden eagle»)
     if (cuantas() + mas.grupos.flat().length + parecidas.grupos.flat().length < 8 && palabras.length > 1) {
-      const p = porPalabras(texto) === en ? palabras[0] : palabras[palabras.length - 1]; const s = await buscarEn([usar('wallhaven') && wallhaven(p, { pagina }), usar('commons') && commons(p, { pagina: pagina - 1 }), !ligera && usar('openverse') && openverse(p, { pagina })]);
+      const p = porPalabras(texto) === en ? palabras[0] : palabras[palabras.length - 1];
+      const s = await buscarEn([wh(p, { pagina, vertical: null }), cm(p, { pagina: pagina - 1 }), !ligera && ov(p, { pagina })]);
       parecidas.grupos.push(...s.grupos); parecidas.fallos += s.fallos; parecidas.total += s.total;
     }
     parecidas.grupos.flat().forEach((x) => { x.parecida = true; });

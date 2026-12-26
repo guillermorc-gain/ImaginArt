@@ -6,6 +6,7 @@
 
 import { svgIcono } from './fuentes.js';
 import { hexALch, lch } from './color.js';
+import { motivo, dibujosDeMotivos, MOTIVOS, NOMBRES } from './motivos.js';
 
 // Lo que hace cada app (por su categoría o su paquete) → el nombre del dibujo en cada colección
 const DIBUJOS = {
@@ -158,16 +159,31 @@ const cargarIncluidos = () => (incluidos ||= fetch(new URL('../iconos.json', imp
 const LOGOS = new Set(Object.values(MARCAS));
 let logosPorNombre = null;
 
+/** Su logo: por el paquete o porque la app se llama justo así («Canva», «IKEA»). */
+function marcaDeApp(app) {
+  const simple = String(app.nombre || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+  return MARCAS[app.paquete] || (simple.length > 2 && (logosPorNombre?.has(simple) || LOGOS.has(simple)) ? simple : null);
+}
+/** Lo que hace una app del sistema ('camara', 'reloj'…). */
+function queHace(app) {
+  const texto = `${app.paquete} ${app.nombre || ''}`.replace(/_/g, ' ');
+  return DIBUJOS[app.categoria] && !['productividad', 'social', 'audio', 'video'].includes(app.categoria) ? app.categoria
+    : POR_PAQUETE.find(([re]) => re.test(texto))?.[1] || POR_CATEGORIA[app.categoria];
+}
+const ORDEN = Object.keys(DIBUJOS);
+/** El dibujo del tema que le toca a una app del sistema (siempre el mismo; las apps con logo lo conservan). */
+function dibujoDelTema(app, m) {
+  if (marcaDeApp(app)) return null;
+  const i = ORDEN.indexOf(queHace(app));
+  return i < 0 ? null : m.dibujos[i % m.dibujos.length];
+}
+
 /** El dibujo de una app en una colección ('mdi:camera'…) o null si no tiene (entonces, su propio icono en los tonos del tema). */
 export function dibujoDe(app, coleccion, estilo = 'relleno') {
-  // Su logo: por el paquete o porque la app se llama justo así («Canva», «IKEA»)
-  const simple = String(app.nombre || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
-  const marca = MARCAS[app.paquete] || (simple.length > 2 && (logosPorNombre?.has(simple) || LOGOS.has(simple)) ? simple : null);
+  const marca = marcaDeApp(app);
   if (marca && coleccion !== 'sin-marcas') return `simple-icons:${marca}`;
   if (coleccion === 'simple-icons' || coleccion === 'marcas') return null;
-  const texto = `${app.paquete} ${app.nombre || ''}`.replace(/_/g, ' ');
-  const que = DIBUJOS[app.categoria] && !['productividad', 'social', 'audio', 'video'].includes(app.categoria) ? app.categoria
-    : POR_PAQUETE.find(([re]) => re.test(texto))?.[1] || POR_CATEGORIA[app.categoria];
+  const que = queHace(app);
   // Las colecciones que no tienen estos dibujos usan los de Phosphor
   const col = que && DIBUJOS[que] && !DIBUJOS[que][coleccion] ? 'ph' : coleccion;
   const n = que && DIBUJOS[que]?.[col];
@@ -180,6 +196,12 @@ export function dibujoDe(app, coleccion, estilo = 'relleno') {
 export const FORMAS = [
   ['circulo', 'Círculo'], ['squircle', 'Squircle'], ['redondeado', 'Cuadrado redondeado'], ['gota', 'Gota'], ['hexagono', 'Hexágono'], ['hoja', 'Hoja'], ['flor', 'Flor'], ['ninguna', 'Sin fondo'],
 ];
+/** Las formas de los temas (salen primero las que le van al tema que se está viendo). */
+export const FORMAS_TEMA = [
+  ['bola', 'Bola de Navidad'], ['nevado', 'Con nieve'], ['corazon', 'Corazón'], ['estrella', 'Estrella'], ['calabaza', 'Calabaza'], ['huevo', 'Huevo'], ['escudo', 'Escudo'], ['farol', 'Farolillo'], ['ola', 'Ola'],
+  ['planeta', 'Planeta'], ['trebol', 'Trébol'], ['montana', 'Montaña'], ['nota', 'Púa'], ['pixel', 'Píxel'], ['orejas', 'Con orejas'],
+];
+export const nombreForma = (f) => [...FORMAS, ...FORMAS_TEMA].find(([v]) => v === f)?.[1] || '';
 function trazarForma(x, forma, t) {
   const p = new Path2D(); const r = t / 2;
   switch (forma) {
@@ -193,11 +215,98 @@ function trazarForma(x, forma, t) {
     case 'hexagono': for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + (i * Math.PI) / 3; i ? p.lineTo(r + r * Math.cos(a), r + r * Math.sin(a)) : p.moveTo(r + r * Math.cos(a), r + r * Math.sin(a)); } p.closePath(); break;
     case 'hoja': p.moveTo(0, t); p.lineTo(0, r); p.arc(r, r, r, Math.PI, Math.PI * 1.5); p.lineTo(t, 0); p.lineTo(t, r); p.arc(r, r, r, 0, Math.PI / 2); p.closePath(); break;
     case 'flor': for (let i = 0; i <= 96; i++) { const a = (i / 96) * Math.PI * 2; const rr = r * (0.9 + 0.1 * Math.cos(a * 8)); i ? p.lineTo(r + rr * Math.cos(a), r + rr * Math.sin(a)) : p.moveTo(r + rr * Math.cos(a), r + rr * Math.sin(a)); } p.closePath(); break;
+    // Formas de los temas. Las que tienen adornos (la anilla de la bola, la nieve…) los pinta decorarForma
+    case 'bola': p.arc(r, t * 0.55, t * 0.45, 0, Math.PI * 2); break;
+    case 'nevado': p.roundRect(t * 0.03, t * 0.07, t * 0.94, t * 0.93, t * 0.24); break;
+    case 'planeta': p.arc(r, r, t * 0.43, 0, Math.PI * 2); break;
+    case 'corazon': p.moveTo(r, t * 0.98); p.bezierCurveTo(t * 0.1, t * 0.72, -t * 0.06, t * 0.42, t * 0.05, t * 0.22); p.bezierCurveTo(t * 0.15, t * 0.0, t * 0.42, t * 0.0, r, t * 0.2);
+      p.bezierCurveTo(t * 0.58, 0, t * 0.85, 0, t * 0.95, t * 0.22); p.bezierCurveTo(t * 1.06, t * 0.42, t * 0.9, t * 0.72, r, t * 0.98); p.closePath(); break;
+    case 'estrella': for (let i = 0; i <= 120; i++) { const a = -Math.PI / 2 + (i / 120) * Math.PI * 2; const rr = r * (0.84 + 0.16 * Math.cos(a * 5 + Math.PI / 2 * 5)); i ? p.lineTo(r + rr * Math.cos(a), r + rr * Math.sin(a)) : p.moveTo(r + rr * Math.cos(a), r + rr * Math.sin(a)); } p.closePath(); break;
+    case 'calabaza': p.ellipse(t * 0.27, t * 0.57, t * 0.25, t * 0.38, 0, 0, Math.PI * 2); p.ellipse(t * 0.73, t * 0.57, t * 0.25, t * 0.38, 0, 0, Math.PI * 2); p.ellipse(r, t * 0.57, t * 0.31, t * 0.42, 0, 0, Math.PI * 2); break;
+    case 'huevo': p.moveTo(r, 0); p.bezierCurveTo(t * 0.8, 0, t * 0.94, t * 0.36, t * 0.94, t * 0.6); p.bezierCurveTo(t * 0.94, t * 0.86, t * 0.74, t, r, t); p.bezierCurveTo(t * 0.26, t, t * 0.06, t * 0.86, t * 0.06, t * 0.6); p.bezierCurveTo(t * 0.06, t * 0.36, t * 0.2, 0, r, 0); p.closePath(); break;
+    case 'escudo': p.moveTo(r, 0); p.quadraticCurveTo(t * 0.72, t * 0.1, t * 0.95, t * 0.1); p.lineTo(t * 0.95, t * 0.5); p.bezierCurveTo(t * 0.95, t * 0.8, t * 0.7, t * 0.93, r, t); p.bezierCurveTo(t * 0.3, t * 0.93, t * 0.05, t * 0.8, t * 0.05, t * 0.5); p.lineTo(t * 0.05, t * 0.1); p.quadraticCurveTo(t * 0.28, t * 0.1, r, 0); p.closePath(); break;
+    case 'farol': p.ellipse(r, r, t * 0.49, t * 0.4, 0, 0, Math.PI * 2); break;
+    case 'ola': p.moveTo(0, t * 0.16); p.bezierCurveTo(t * 0.18, -t * 0.06, t * 0.32, t * 0.2, r, t * 0.1); p.bezierCurveTo(t * 0.68, 0, t * 0.82, t * 0.22, t, t * 0.1); p.lineTo(t, t * 0.76); p.quadraticCurveTo(t, t, t * 0.76, t); p.lineTo(t * 0.24, t); p.quadraticCurveTo(0, t, 0, t * 0.76); p.closePath(); break;
+    case 'montana': p.moveTo(0, t * 0.4); p.lineTo(t * 0.24, t * 0.12); p.lineTo(t * 0.38, t * 0.24); p.lineTo(t * 0.62, 0); p.lineTo(t, t * 0.36); p.lineTo(t, t * 0.78); p.quadraticCurveTo(t, t, t * 0.78, t); p.lineTo(t * 0.22, t); p.quadraticCurveTo(0, t, 0, t * 0.78); p.closePath(); break;
+    case 'nota': p.moveTo(t * 0.2, t * 0.04); p.quadraticCurveTo(r, -t * 0.03, t * 0.8, t * 0.04); p.bezierCurveTo(t * 1.08, t * 0.12, t * 1.0, t * 0.5, t * 0.62, t * 0.94); p.quadraticCurveTo(r, t * 1.05, t * 0.38, t * 0.94); p.bezierCurveTo(0, t * 0.5, -t * 0.08, t * 0.12, t * 0.2, t * 0.04); p.closePath(); break;
+    case 'trebol': for (const [a, b] of [[0.29, 0.29], [0.71, 0.29], [0.29, 0.71], [0.71, 0.71]]) { p.moveTo(t * (a + 0.29), t * b); p.arc(t * a, t * b, t * 0.29, 0, Math.PI * 2); } p.rect(t * 0.29, t * 0.29, t * 0.42, t * 0.42); break;
+    case 'pixel': { const u = t / 12; p.rect(2 * u, 0, 8 * u, t); p.rect(u, u, 10 * u, 10 * u); p.rect(0, 2 * u, t, 8 * u); break; }
+    case 'orejas': p.moveTo(t * 0.07, t * 0.02); p.quadraticCurveTo(t * 0.24, t * 0.04, t * 0.4, t * 0.15); p.lineTo(t * 0.6, t * 0.15); p.quadraticCurveTo(t * 0.76, t * 0.04, t * 0.93, t * 0.02); p.quadraticCurveTo(t, t * 0.2, t * 0.97, t * 0.5);
+      p.bezierCurveTo(t * 1.02, t * 0.85, t * 0.75, t, r, t); p.bezierCurveTo(t * 0.25, t, -t * 0.02, t * 0.85, t * 0.03, t * 0.5); p.quadraticCurveTo(0, t * 0.2, t * 0.07, t * 0.02); p.closePath(); break;
     case 'ninguna': break;
     default: p.arc(r, r, r, 0, Math.PI * 2);
   }
-  return p;
+  return ['calabaza', 'trebol', 'pixel'].includes(forma) ? contorno(x, p, t) : p;
 }
+/** El borde de una forma hecha de varias (para que el estilo «línea» no dibuje las rayas de dentro). */
+function contorno(x, p, t) {
+  const c = new Path2D(); const n = 240;
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2; let lo = 0, hi = t * 0.8;
+    for (let k = 0; k < 10; k++) { const m = (lo + hi) / 2; if (x.isPointInPath(p, t / 2 + m * Math.cos(a), t * 0.55 + m * Math.sin(a))) lo = m; else hi = m; }
+    const px = t / 2 + lo * Math.cos(a), py = t * 0.55 + lo * Math.sin(a); if (i) c.lineTo(px, py); else c.moveTo(px, py);
+  }
+  c.closePath(); return c;
+}
+
+/** Dónde cabe el dibujo dentro de cada forma: [centro x, centro y, tamaño] en partes de la forma. */
+const HUECO = { bola: [0.5, 0.56, 0.86], corazon: [0.5, 0.45, 0.88], estrella: [0.5, 0.52, 0.9], calabaza: [0.5, 0.59, 0.96], huevo: [0.5, 0.56, 0.94], farol: [0.5, 0.5, 0.92], nevado: [0.5, 0.58, 0.96], ola: [0.5, 0.56, 1], montana: [0.5, 0.6, 0.94], planeta: [0.5, 0.5, 0.88], nota: [0.5, 0.44, 0.95], orejas: [0.5, 0.57, 0.98] };
+/** Lo que lleva encima cada forma de tema: la anilla de la bola, la nieve, el rabo de la calabaza… */
+function decorarForma(x, forma, t, colores) {
+  x.save();
+  if (forma === 'bola') {
+    x.fillStyle = '#E8C15A'; x.beginPath(); x.roundRect(t * 0.4, t * 0.05, t * 0.2, t * 0.1, t * 0.02); x.fill();
+    x.strokeStyle = '#E8C15A'; x.lineWidth = t * 0.025; x.beginPath(); x.arc(t * 0.5, t * 0.045, t * 0.03, 0, Math.PI * 2); x.stroke();
+    x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.ellipse(t * 0.27, t * 0.35, t * 0.05, t * 0.1, 0.7, 0, Math.PI * 2); x.fill();
+  } else if (forma === 'nevado') {
+    x.fillStyle = '#FFFFFF'; x.shadowColor = 'rgba(20,40,80,.35)'; x.shadowBlur = t * 0.03; x.shadowOffsetY = t * 0.012;
+    x.beginPath(); x.moveTo(t * 0.02, t * 0.3); x.bezierCurveTo(-t * 0.01, t * 0.06, t * 0.12, 0, t * 0.3, t * 0.01); x.lineTo(t * 0.72, t * 0.01); x.bezierCurveTo(t * 0.9, 0, t * 1.01, t * 0.08, t * 0.98, t * 0.28);
+    x.quadraticCurveTo(t * 0.94, t * 0.36, t * 0.89, t * 0.26); x.quadraticCurveTo(t * 0.84, t * 0.17, t * 0.77, t * 0.2); x.quadraticCurveTo(t * 0.7, t * 0.33, t * 0.62, t * 0.2); x.quadraticCurveTo(t * 0.54, t * 0.13, t * 0.44, t * 0.18); x.quadraticCurveTo(t * 0.36, t * 0.29, t * 0.28, t * 0.19); x.quadraticCurveTo(t * 0.2, t * 0.15, t * 0.15, t * 0.27); x.quadraticCurveTo(t * 0.08, t * 0.4, t * 0.02, t * 0.3); x.fill();
+  } else if (forma === 'calabaza') {
+    x.strokeStyle = 'rgba(0,0,0,.16)'; x.lineWidth = t * 0.018; x.beginPath(); x.ellipse(t * 0.5, t * 0.57, t * 0.31, t * 0.42, 0, 0, Math.PI * 2); x.stroke();
+    x.fillStyle = '#3E7D32'; x.beginPath(); x.moveTo(t * 0.44, t * 0.19); x.quadraticCurveTo(t * 0.47, t * 0.08, t * 0.4, t * 0.02); x.lineTo(t * 0.52, 0); x.quadraticCurveTo(t * 0.57, t * 0.1, t * 0.57, t * 0.19); x.fill();
+  } else if (forma === 'farol') {
+    x.fillStyle = '#E8C15A'; for (const y of [0.05, 0.86]) { x.beginPath(); x.roundRect(t * 0.3, t * y, t * 0.4, t * 0.08, t * 0.02); x.fill(); }
+    x.strokeStyle = 'rgba(0,0,0,.14)'; x.lineWidth = t * 0.015; for (const a of [0.17, 0.34]) { x.beginPath(); x.ellipse(t * 0.5, t * 0.5, t * a, t * 0.4, 0, 0, Math.PI * 2); x.stroke(); }
+  } else if (forma === 'planeta') {
+    x.strokeStyle = colores.acento || '#FFFFFF'; x.lineWidth = t * 0.045; x.lineCap = 'round'; x.beginPath(); x.ellipse(t * 0.5, t * 0.5, t * 0.52, t * 0.15, -0.42, 0.12, Math.PI - 0.12); x.stroke();
+  }
+  x.restore();
+}
+/** El adorno de una esquina: un dibujo del tema o los que se pintan a mano (gorro de Papá Noel, telaraña, orejas de conejo). */
+async function adornar(x, cual, t) {
+  x.save(); x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = t * 0.03;
+  if (cual === 'gorro') {
+    x.translate(t * 0.27, t * 0.2); x.rotate(-0.42); const u = t * 0.42;
+    x.fillStyle = '#D9202E'; x.beginPath(); x.moveTo(-u * 0.5, u * 0.18); x.quadraticCurveTo(-u * 0.3, -u * 0.5, u * 0.12, -u * 0.52); x.quadraticCurveTo(u * 0.62, -u * 0.46, u * 0.78, u * 0.02); x.quadraticCurveTo(u * 0.55, -u * 0.18, u * 0.42, -u * 0.12); x.lineTo(u * 0.5, u * 0.18); x.closePath(); x.fill();
+    x.fillStyle = '#FFFFFF'; x.beginPath(); x.roundRect(-u * 0.6, u * 0.08, u * 1.2, u * 0.26, u * 0.13); x.fill(); x.beginPath(); x.arc(u * 0.8, u * 0.06, u * 0.15, 0, Math.PI * 2); x.fill();
+  } else if (cual === 'telarana') {
+    x.shadowBlur = 0; x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = t * 0.012; const n = 5; const R = t * 0.46;
+    for (let i = 0; i < n; i++) { const a = (i / (n - 1)) * (Math.PI / 2); x.beginPath(); x.moveTo(0, 0); x.lineTo(R * Math.cos(a), R * Math.sin(a)); x.stroke(); }
+    for (const k of [0.3, 0.55, 0.8]) { x.beginPath(); for (let i = 0; i < n; i++) { const a = (i / (n - 1)) * (Math.PI / 2); const px = R * k * Math.cos(a), py = R * k * Math.sin(a); if (!i) x.moveTo(px, py); else { const m = ((i - 0.5) / (n - 1)) * (Math.PI / 2); x.quadraticCurveTo(R * k * 0.82 * Math.cos(m), R * k * 0.82 * Math.sin(m), px, py); } } x.stroke(); }
+  } else if (cual === 'orejas') {
+    for (const [px, g] of [[0.36, -0.2], [0.62, 0.2]]) { x.save(); x.translate(t * px, t * 0.17); x.rotate(g); x.fillStyle = '#FFFFFF'; x.beginPath(); x.ellipse(0, 0, t * 0.075, t * 0.17, 0, 0, Math.PI * 2); x.fill(); x.shadowBlur = 0; x.fillStyle = '#F8A8C0'; x.beginPath(); x.ellipse(0, t * 0.02, t * 0.035, t * 0.11, 0, 0, Math.PI * 2); x.fill(); x.restore(); }
+  } else {
+    const img = await imagenMotivo(cual); if (['musical-note', 'paw-prints'].includes(cual)) { x.shadowColor = '#FFFFFF'; x.shadowBlur = t * 0.05; } if (img) x.drawImage(img, 0, 0, t * 0.4, t * 0.4);
+  }
+  x.restore();
+}
+const imagenesMotivo = new Map();
+/** Un dibujo de los temas ('christmas-tree'…) como imagen. */
+export function urlMotivo(nombre, d) { return d?.[nombre] ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 32 32">${d[nombre]}</svg>`)}` : ''; }
+function imagenMotivo(nombre) {
+  if (!imagenesMotivo.has(nombre)) imagenesMotivo.set(nombre, dibujosDeMotivos().then(async (d) => cargarImagen(urlMotivo(nombre, d) || svgADataUrl((await svgIcono(`fluent-emoji-flat:${nombre}`)).replace('<svg ', '<svg width="256" height="256" ').replace(/ (width|height)="1em"/g, '')))).catch(() => { imagenesMotivo.delete(nombre); return null; }));
+  return imagenesMotivo.get(nombre);
+}
+/** La guirnalda del reloj: tres dibujos del tema en fila, en PNG (para la pantalla de inicio nativa). */
+export async function guirnalda(pack) {
+  const m = motivo(pack); if (!m) return '';
+  const c = document.createElement('canvas'); c.width = 400; c.height = 120; const x = c.getContext('2d');
+  const l = (await Promise.all(m.dibujos.slice(0, 3).map(imagenMotivo))).filter(Boolean);
+  l.forEach((im, i) => x.drawImage(im, 40 + i * 110, i === 1 ? 0 : 14, 100, 100));
+  return l.length ? c.toDataURL('image/png') : '';
+}
+export const DIBUJAR = [['tema', 'Dibujos del tema'], ['adorno', 'Con adorno'], ['normal', 'Normales']];
 
 const cargarImagen = (src) => new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => mal(new Error('imagen')); i.src = src; });
 const svgADataUrl = (svg) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
@@ -213,7 +322,9 @@ async function svg(icono, color) {
 }
 /** Los colores de los iconos: el dibujo siempre se lee bien sobre su fondo (blanco sobre color, o color oscuro sobre pastel). */
 function coloresIcono(c) {
-  const [, C1, h1] = hexALch(c.primario); const L1 = hexALch(c.primario)[0]; const [L2, C2, h2] = hexALch(c.secundario || c.primario);
+  const [, C1, h1] = hexALch(c.primario); const L1 = hexALch(c.primario)[0]; let [L2, C2, h2] = hexALch(c.secundario || c.primario);
+  // De un color a su contrario (rojo y verde) el degradado pasa por el marrón: entonces, dos tonos del principal
+  const dh = Math.abs(h1 - h2) % 360; if (Math.min(dh, 360 - dh) > 75 && C2 > 0.04) { L2 = Math.max(0.2, L1 - 0.16); C2 = C1; h2 = h1; }
   if (c.modo === 'claro') return { a: lch(0.93, Math.min(C1, 0.07), h1), b: lch(0.85, Math.min(C2, 0.09), h2), dibujo: lch(0.36, Math.max(0.05, Math.min(C1, 0.13)), h1) };
   return { a: lch(Math.min(L1, 0.62), C1, h1), b: lch(Math.min(L2, 0.52), C2, h2), dibujo: '#FFFFFF' };
 }
@@ -230,6 +341,12 @@ export async function dibujar(app, pack, colores, t = 192) {
   await cargarIncluidos().then((d) => { logosPorNombre ||= new Set(Object.keys(d).filter((k) => k.startsWith('simple-icons:')).map((k) => k.slice(13))); });
   const c = document.createElement('canvas'); c.width = t; c.height = t;
   const x = c.getContext('2d');
+  // Con el motivo del tema («Navidad»): las apps del sistema, un dibujo suyo; las que tienen logo, el logo con un adorno
+  const m0 = pack.dibujos !== 'normal' && pack.estilo !== 'original' ? motivo(pack) : null;
+  const propio = m0 && pack.dibujos !== 'adorno' ? dibujoDelTema(app, m0) : null;
+  const adorno = m0 && !propio ? m0.adorno : '';
+  const deTema = propio ? await imagenMotivo(propio) : null;
+  if (adorno) { x.translate(t * 0.08, t * 0.08); x.scale(0.92, 0.92); } // sitio para el adorno
   const sinFondo = (pack.forma || 'circulo') === 'ninguna';
   const forma = trazarForma(x, sinFondo ? 'squircle' : pack.forma || 'circulo', t);
   const estilo = pack.estilo || 'relleno';
@@ -250,10 +367,22 @@ export async function dibujar(app, pack, colores, t = 192) {
   const colorDibujo = sinFondo ? (colores.modo === 'claro' ? ci.dibujo : lch(0.88, 0.09, hexALch(prim)[2])) : solido ? ci.dibujo : estilo === 'neon' ? acento : estilo === 'cristal' ? (colores.modo === 'claro' ? ci.dibujo : '#FFFFFF') : prim;
   const dibujo = ['tintado', 'original'].includes(estilo) ? null : dibujoDe(app, pack.coleccion || 'ph', estilo);
   const m = t * (pack.margen ?? (sinFondo ? 0.13 : 0.25));
+  if (!sinFondo) decorarForma(x, pack.forma, t, colores);
+  const [hx, hy, hk] = sinFondo ? [0.5, 0.5, 1] : HUECO[pack.forma] || [0.5, 0.5, 1];
+  if (deTema) {
+    const g = t * (sinFondo ? 0.86 : 0.64) * hk; const gx = t * hx - g / 2; const gy = t * hy - g / 2;
+    if (!sinFondo) { const luz = x.createRadialGradient(t * hx, t * hy, 0, t * hx, t * hy, g * 0.75); luz.addColorStop(0, 'rgba(255,255,255,.42)'); luz.addColorStop(1, 'rgba(255,255,255,0)'); x.save(); x.clip(forma); x.fillStyle = luz; x.fillRect(0, 0, t, t); x.restore(); }
+    x.save(); x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = t * 0.035; x.shadowOffsetY = t * 0.012; x.drawImage(deTema, gx, gy, g, g); x.restore();
+    // Lo que hace la app, en pequeño: así se reconoce sin leer el nombre
+    const s = await svg(dibujoDe(app, pack.coleccion || 'ph', 'relleno'), ci.dibujo === '#FFFFFF' ? ci.b : ci.dibujo).catch(() => null);
+    const im = s ? await cargarImagen(svgADataUrl(s)).catch(() => null) : null;
+    if (im) { const b = t * 0.17; const bx = t - b - t * 0.02; const by = t - b - t * 0.02; x.save(); x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = t * 0.03; x.fillStyle = '#FFFFFF'; x.beginPath(); x.arc(bx, by, b, 0, Math.PI * 2); x.fill(); x.shadowBlur = 0; const e = b * 1.24; const w = im.naturalWidth || 1, h = im.naturalHeight || 1, k = e / Math.max(w, h); x.drawImage(im, bx - (w * k) / 2, by - (h * k) / 2, w * k, h * k); x.restore(); }
+    return c.toDataURL('image/png');
+  }
   const poner = (img) => {
     // Sin deformar los que no son cuadrados
-    const w = img.naturalWidth || 1; const h = img.naturalHeight || 1; const k = (t - 2 * m) / Math.max(w, h);
-    const pintar = () => x.drawImage(img, (t - w * k) / 2, (t - h * k) / 2, w * k, h * k);
+    const w = img.naturalWidth || 1; const h = img.naturalHeight || 1; const k = ((t - 2 * m) * hk) / Math.max(w, h);
+    const pintar = () => x.drawImage(img, t * hx - (w * k) / 2, t * hy - (h * k) / 2, w * k, h * k);
     if (estilo === 'neon') { x.shadowColor = acento; x.shadowBlur = t * 0.12; pintar(); }
     else if (sinFondo) { x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = t * 0.04; }
     pintar(); x.shadowBlur = 0;
@@ -305,9 +434,16 @@ export async function dibujar(app, pack, colores, t = 192) {
     x.fillText((app.nombre || '?')[0].toUpperCase(), t / 2, t / 2 + t * 0.02);
   }
   x.restore();
+  if (adorno) { x.setTransform(1, 0, 0, 1, 0, 0); await adornar(x, adorno, t); }
   return c.toDataURL('image/png');
 }
 const hex = (h) => { const n = parseInt(String(h).replace('#', '').slice(0, 6), 16) || 0; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+
+/** Los packs con los dibujos de cada tema. */
+const COLOR_MOTIVO = { navidad: '#B3261E', 'ano-nuevo': '#8C6D1F', reyes: '#6A4BB5', amor: '#D81B60', 'ano-nuevo-chino': '#C62828', carnaval: '#8E24AA', halloween: '#E65100', muertos: '#C2185B', primavera: '#D6589A', pascua: '#4FA66A', verano: '#0097A7', otono: '#BF5B17', invierno: '#1E88E5', ramadan: '#00695C', coches: '#B71C1C', animales: '#6D4C41', naturaleza: '#33691E', oceano: '#0277BD', espacio: '#3949AB', ciudades: '#37474F', arte: '#5E35B1', deporte: '#2E7D32', comida: '#D84315', musica: '#6A1B9A', 'san-patricio': '#2E7D32', hanami: '#C2185B', diwali: '#E08600', holi: '#AD1457', hanukkah: '#1565C0', orgullo: '#7E57C2', 'semana-santa': '#5E3A8C', 'accion-gracias': '#8D5524', oktoberfest: '#1976D2', fuego: '#D84315', gatos: '#EF6C00', perros: '#795548', juegos: '#283593', fantasia: '#4527A0', egipto: '#B8860B' };
+export const PACKS_TEMA = MOTIVOS.map((id) => { const c = COLOR_MOTIVO[id] || '#5E35B1'; const h = hexALch(c)[2];
+  return { id: `mot-${id}`, nombre: NOMBRES[id] || id, coleccion: 'ph', estilo: 'relleno', forma: motivo(id).formas[0], motivo: id, dibujos: 'tema', desc: '',
+    colores: { modo: 'oscuro', primario: c, secundario: lch(0.42, hexALch(c)[1], h), acento: lch(0.86, 0.13, h), superficie: lch(0.22, 0.04, h), fondo: lch(0.16, 0.03, h), texto: '#FFFFFF', textoSuave: '#DDDDDD', sobrePrimario: '#FFFFFF' } }; });
 
 /** Los packs que se ofrecen para instalar (además de los que se sacan de cada tema). colores: null = los del tema aplicado. */
 export const PACKS = [

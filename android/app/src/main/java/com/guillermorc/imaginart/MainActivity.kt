@@ -210,8 +210,11 @@ class MainActivity : ComponentActivity() {
                 "miniatura" -> tarea(id) { JSONObject().put("datos", Fotos.miniatura(this@MainActivity, m.optString("url"), m.optInt("lado", 160))) }
                 // Fondo de pantalla
                 "ponerFondo" -> tarea(id) { Fondos.poner(this@MainActivity, m) }
-                "restaurarFondo" -> tarea(id) { Fondos.restaurar(this@MainActivity, m.optString("donde", "ambos")) }
-                "guardarFondoOriginal" -> tarea(id) { Fondos.guardarOriginal(this@MainActivity) }
+                "restaurarFondo" -> tarea(id) { Fondos.restaurar(this@MainActivity, m.optBoolean("fabrica")) }
+                "guardarAntes" -> tarea(id) { Fondos.guardarAntes(this@MainActivity) }
+                "elegirAntes" -> tarea(id) { Fondos.elegirAntes(this@MainActivity, m.optString("url")) }
+                "estadoAntes" -> tarea(id) { Fondos.estado(this@MainActivity) }
+                "permisoFondo" -> runOnUiThread { Fondos.pedirPermiso(this@MainActivity) }
                 // Sonidos
                 "sonidos" -> tarea(id) { Sonidos.actuales(this@MainActivity) }
                 "ponerSonido" -> tarea(id) { Sonidos.poner(this@MainActivity, m.optString("url"), m.optString("tipo"), m.optString("nombre")) }
