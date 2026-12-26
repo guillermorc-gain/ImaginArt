@@ -74,6 +74,23 @@ object Fotos {
         miniaturaDe(cargar(bytes, lado, lado, if (Red.esLocal(url)) Red.archivoLocal(c, url) else null), lado)
     }
 
+    /**
+     * Una foto de internet a buen tamaño para verla en la app (las miniaturas de algunas páginas son diminutas): se
+     * descarga la original, se reduce y se guarda en la caché. Devuelve su dirección en la app.
+     */
+    suspend fun vista(c: Context, url: String, lado: Int): String = withContext(Dispatchers.IO) {
+        val d = File(carpeta(c), "vistas").apply { mkdirs() }
+        val nombre = java.security.MessageDigest.getInstance("SHA-1").digest("$url|$lado".toByteArray()).joinToString("") { "%02x".format(it) } + ".jpg"
+        val f = File(d, nombre)
+        if (f.exists()) f.setLastModified(System.currentTimeMillis()) else {
+            val b = cargar(Red.bytes(c, url, 40L * 1024 * 1024), minOf(lado, 1200) / 2, lado); val k = lado.toFloat() / b.height
+            val m = if (k < 1) Bitmap.createScaledBitmap(b, maxOf(1, (b.width * k).toInt()), lado, true) else b
+            val t = File(d, "$nombre.t"); t.outputStream().use { m.compress(Bitmap.CompressFormat.JPEG, 86, it) }; t.renameTo(f)
+            d.listFiles()?.sortedByDescending { it.lastModified() }?.drop(250)?.forEach { it.delete() }
+        }
+        BASE + "vistas/" + nombre
+    }
+
     /** Una foto lista para subir a la nube: WebP de alta calidad, hasta 3.200 px y unos 3 MB. */
     suspend fun paraSubir(c: Context, id: String): JSONObject = withContext(Dispatchers.IO) {
         val f = File(fotos(c), File(id).name)

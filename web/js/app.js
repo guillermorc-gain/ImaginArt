@@ -5,8 +5,8 @@ import * as galeria from './galeria.js';
 import ManagerStats from './manager-stats.js';
 import ManagerPuerta from './manager-puerta.js';
 import { APP, NOMBRE, REPO, SERVICIO } from './config.js';
-import { filtroCss, lch, hexALch, VARIANTES, contraste, encuadre } from './color.js';
-import { urlPara, vistaDe, buscarSonidos, sonidosIncluidos, letras as todasLetras, archivosLetra, cssLetra, coleccionesIconos, paginas, PAGINAS } from './fuentes.js';
+import { filtroCss, lch, hexALch, VARIANTES, contraste, encuadre, PALETAS, combinaciones } from './color.js';
+import { urlPara, vistaDe, vistaPobre, buscarSonidos, sonidosIncluidos, letras as todasLetras, archivosLetra, cssLetra, coleccionesIconos, paginas, PAGINAS } from './fuentes.js';
 import { proximos, EVENTOS, seLeeBien } from './eventos.js';
 import { INSPIRACION, ideasPara, temaDe, eventoDe, barajar } from './ideas.js';
 import { dibujar, PACKS, PACKS_TEMA, FORMAS, FORMAS_TEMA, ESTILOS, DIBUJAR, urlMotivo, guirnalda } from './iconos.js';
@@ -25,7 +25,7 @@ function toast(t, ms = 3200) { const e = $('#toast'); e.textContent = t; e.class
 
 const AJUSTES_BASE = {
   apariencia: 'sistema', coloresDelTema: true, autoCrear: true, compartirAuto: true, copiaAuto: true, fuentes: null,
-  inicio: { columnas: 4, nombres: true, tamano: 1, dock: true, modo: 'ambos', reloj: true, relojEstilo: '' }, actualizado: 0,
+  inicio: { columnas: 4, nombres: true, tamano: 1, dock: true, modo: 'ambos', relojInicio: false, relojEstilo: '' }, nitidasDatos: false, actualizado: 0,
 };
 const conBase = (a) => ({ ...AJUSTES_BASE, ...a, inicio: { ...AJUSTES_BASE.inicio, ...a?.inicio } });
 const st = {
@@ -133,21 +133,20 @@ async function iconosDelTema(t, colores = t.colores) {
   return iconos;
 }
 /**
- * Pone un fondo. Si esa versión de la foto no se puede descargar, prueba con las otras (la original y la de vista
- * previa grande): solo falla si no va ninguna.
+ * Pone un fondo. Si esa versión de la foto no se puede descargar, prueba con las otras: solo falla si no va ninguna.
  */
 async function ponerFondoSeguro(f, { donde = 'ambos', filtro = null } = {}) {
   const local = f.local && !/^https?:/.test(f.url);
   const { ancho, alto } = pantalla();
-  const urls = local ? [f.url] : [...new Set([urlPara(f, ancho, alto), /\.tiff?$/i.test(f.url) ? '' : f.url, urlPara(f, ancho, Math.round(alto * 0.55)), vistaDe(f, true), vistaDe(f)].filter(Boolean))];
+  const urls = local ? [f.url] : [...new Set([urlPara(f, ancho, alto), /\.tiff?$/i.test(f.url) ? '' : f.url, urlPara(f, ancho, Math.round(alto * 0.75))].filter(Boolean))]; // nunca la miniatura: se vería borroso
   let error = null;
   for (const url of urls) {
     try {
-      await nativo.ponerFondo({ url, donde, foco: f.foco, zoom: f.zoom || 1, filtro });
+      const r = await nativo.ponerFondo({ url, donde, foco: f.foco, zoom: f.zoom || 1, filtro });
       const puesto = { vista: vistaDe(f, true), url: f.url, ancho: f.ancho, foco: f.foco, filtro };
-      st.fondosPuestos = { ...st.fondosPuestos, ...(donde !== 'bloqueo' ? { inicio: puesto } : {}), ...(donde !== 'inicio' ? { bloqueo: puesto } : {}) };
+      st.fondosPuestos = { ...st.fondosPuestos, ...(donde !== 'bloqueo' ? { inicio: puesto } : {}), ...(donde !== 'inicio' && r?.bloqueo !== false ? { bloqueo: puesto } : {}) };
       guardarLocal('fondosPuestos', st.fondosPuestos);
-      return;
+      return r || {}; // { bloqueo: false } si la marca no ha dejado cambiar el de bloqueo
     } catch (e) { error = e; }
   }
   ManagerStats.fallo(error, 'fondo');
@@ -183,21 +182,21 @@ async function sonidoDelTema(t, tipo) {
 async function fondoDeAntes(seguir) {
   const r = await nativo.guardarAntes().catch(() => ({ listo: false }));
   st.antes = { ...st.antes, ...r };
-  if (r.listo || leerLocal('sinCopiaFondo', false)) return true;
+  if (r.listo || st.sinCopiaUnaVez) { st.sinCopiaUnaVez = false; return true; }
   st.ocupado = ''; const { hoja } = st; abrirHoja({ tipo: 'guardarAntes', seguir, hoja });
   return false;
 }
 async function aplicar(t, partesPedidas) {
   const partes = { ...partesPedidas };
   if (partes.fondo && t.fondo && !await fondoDeAntes(() => aplicar(t, partesPedidas))) return;
-  const pasos = []; const fallos = [];
+  const pasos = []; const fallos = []; let bloqueo = null;
   const paso = (txt) => { st.ocupado = txt; pintarHoja(); };
   try {
     if (partes.fondo && t.fondo) {
       paso('Poniendo el fondo a la medida de tu pantalla…');
       try {
-        await ponerFondoSeguro(t.fondo, { donde: partes.donde || 'ambos', filtro: t.fondo.filtro });
-        pasos.push('fondo');
+        const r = await ponerFondoSeguro(t.fondo, { donde: partes.donde || 'ambos', filtro: t.fondo.filtro });
+        pasos.push('fondo'); bloqueo = r.bloqueo;
       } catch (e) { partes.fondo = false; fallos.push(`fondo (${e.message})`); }
     }
     if (partes.iconos) {
@@ -217,12 +216,15 @@ async function aplicar(t, partesPedidas) {
         if (r?.permiso === false) {
           // Falta el permiso de Android: vale para todos los sonidos, no se pregunta tres veces
           for (const [x] of SONIDOS_TEMA) if (!pasos.includes(x)) partes[x] = false;
-          fallos.push('sonidos (da el permiso a ImaginArt y vuelve a aplicar)'); break;
+          st.alVolver = () => ponerSonidosDe(t, partesPedidas);
+          fallos.push('sonidos (da el permiso a ImaginArt y al volver se ponen solos)'); break;
         }
         pasos.push(parte);
       } catch (e) { partes[parte] = false; fallos.push(`${nombre.toLowerCase()} (${e.message})`); }
     }
-    st.aplicado = { tema: t, partes: { ...partes }, en: ahora() };
+    st.aplicado = { tema: t, partes: { ...partes }, en: ahora(), bloqueo };
+    // Todo lo que se pone queda en «Mis temas»
+    if (!st.mis.some((x) => x.id === t.id)) guardarTema(t, false);
     guardarLocal('aplicado', st.aplicado);
     enviarAjustesInicio();
     aplicarApariencia();
@@ -232,17 +234,51 @@ async function aplicar(t, partesPedidas) {
     galeria.apuntarAplicado(t, partes, st.movil ? `${st.movil.marca} ${st.movil.modelo}` : '').catch(() => {});
     st.ocupado = '';
     if (fallos.length) toast(`Aplicado. No se pudo: ${fallos.join(', ')}`, 7000);
-    else toast('¡Tema aplicado!');
-    if (partes.iconos && st.movil && !st.movil.esInicio) st.hoja = { tipo: 'iconosListos', tema: t };
+    else toast(bloqueo === false ? 'Aplicado, menos el fondo de bloqueo' : '¡Tema aplicado!');
+    st.hoja = null; irA('inicio'); // donde se ve lo que se ha cambiado y lo que falta
+    if (!fallos.some((x) => x.startsWith('sonidos')) && (partes.iconos || partes.letra)) preguntarInicio();
   } catch (e) { st.ocupado = ''; toast(`No se pudo aplicar: ${e.message}`); }
   pintarHoja(); pintar();
+}
+/** Los sonidos del tema, al volver de dar el permiso. */
+async function ponerSonidosDe(t, partes) {
+  let n = 0;
+  for (const [parte, tipo] of SONIDOS_TEMA) {
+    if (!partes[parte]) continue;
+    const s = await sonidoDelTema(t, tipo); const r = s && await nativo.ponerSonido(s.url, tipo, s.titulo).catch(() => null);
+    if (r && r.permiso !== false) { n++; if (st.aplicado?.tema.id === t.id) st.aplicado.partes[parte] = true; } else if (r) return;
+  }
+  if (n) { guardarLocal('aplicado', st.aplicado); toast('Sonidos puestos'); pintar(); }
+}
+/**
+ * Los iconos y la letra solo se ven en la pantalla de inicio de ImaginArt (Android no deja tocar las de las marcas): la
+ * pregunta la hace Android. Si se dice que no, no se insiste: queda el botón en Inicio.
+ */
+async function preguntarInicio(forzar = false) {
+  if (!st.movil || st.movil.esInicio || st.movil.simulado || (!forzar && leerLocal('inicioNo', false))) return;
+  const r = await nativo.elegirInicio().catch(() => null);
+  st.movil = await nativo.movil().catch(() => st.movil);
+  if (st.movil.esInicio) { guardarLocal('inicioNo', false); toast('Listo: pulsa el botón de inicio del móvil para verlo', 5000); }
+  else if (r?.ajustes) toast('Elige «ImaginArt» en la lista', 5000);
+  else { guardarLocal('inicioNo', true); toast('Sigues con la pantalla de inicio de tu móvil: los iconos y la letra no se verán en ella', 6000); }
+  pintar(); pintarHoja();
+}
+/** Lo que del tema puesto falta por hacer (lo que Android reserva a la persona o a la marca): [{ que, como, boton, accion }]. */
+function faltaPorHacer(a) {
+  const m = st.movil || {}; const b = marcaDe(m); const l = [];
+  if (a.partes.fondo && a.partes.donde !== 'inicio') l.push(a.bloqueo === false ? { que: 'Fondo de bloqueo', como: 'Tu móvil no ha dejado cambiarlo a ImaginArt.', boton: 'Ponerlo a mano', accion: 'fondoAMano' }
+    : { que: '¿No ha cambiado el fondo de bloqueo?', como: 'Ponlo desde la pantalla de tu móvil, eligiendo «Pantalla de bloqueo».', boton: 'A mano', accion: 'fondoAMano', duda: true });
+  if ((a.partes.iconos || a.partes.letra) && !m.esInicio) l.push({ que: 'Iconos y letra', como: 'Se ven en la pantalla de inicio de ImaginArt. La tuya se queda como está y vuelves cuando quieras.', boton: 'Usarla', accion: 'usarInicio' });
+  if (a.partes.colores && a.partes.fondo && m.sdk >= 31) l.push({ que: 'Colores del móvil', como: `Los del teléfono, los ajustes… ${b.solos ? 'salen solos del fondo. Si no han cambiado: ' : ''}${b.colores}`, boton: 'Abrir', accion: 'abrirPaleta', duda: b.solos });
+  // Lo que seguro que falta, delante de lo que solo es una duda
+  return l.sort((x, y) => !!x.duda - !!y.duda);
 }
 /** Lo que necesita la pantalla de inicio de ImaginArt (la nativa). */
 function enviarAjustesInicio() {
   const a = st.aplicado;
   const l = a?.partes?.letra ? a.tema.letra : null;
   const { inicio } = st.ajustes; const rel = relojAhora();
-  const enviar = (adorno) => nativo.ajustesInicio({ ...inicio, reloj: inicio.reloj && rel.estilo !== 'ninguno', relojEstilo: rel.estilo, relojColor: colorReloj(rel.color, a?.tema?.colores || BASE_OSCURO), relojAdorno: adorno, colores: a?.partes?.colores ? a.tema.colores : null, letra: l?.familia || null, letraNombres: seLeeBien(l?.id) ? l.familia : null,
+  const enviar = (adorno) => nativo.ajustesInicio({ ...inicio, reloj: inicio.relojInicio && rel.estilo !== 'ninguno', relojEstilo: rel.estilo, relojColor: colorReloj(rel.color, a?.tema?.colores || BASE_OSCURO), relojAdorno: adorno, colores: a?.partes?.colores ? a.tema.colores : null, letra: l?.familia || null, letraNombres: seLeeBien(l?.id) ? l.familia : null,
     iconos: a?.partes?.iconos ? a.tema.id : (leerLocal('packIconos', null) || null) });
   if (rel.adorno && a?.partes?.reloj !== false) guirnalda(a.tema.iconos?.nombres ? a.tema.iconos : a.tema.motivo || a.tema.iconos?.motivo).then(enviar).catch(() => enviar('')); else enviar('');
 }
@@ -252,32 +288,48 @@ function relojAhora() {
   return { estilo: 'lineas', color: 'blanco', adorno: false, ...del, ...(mio ? { estilo: mio } : {}) };
 }
 
-/** Volver a como lo tenías antes de ImaginArt: una parte o todo. fabrica: poner el fondo de fábrica (solo si se pide). */
-async function volverAlOriginal(que, { fabrica = false } = {}) {
-  const todo = que === 'todo'; let aviso = '';
-  try {
-    if (todo || que === 'fondo') {
-      const r = await nativo.restaurarFondo(fabrica);
-      // No hay copia: no se toca el fondo; se pregunta cuál era
-      if (r?.sinCopia) { abrirHoja({ tipo: 'sinCopia', que }); return; }
-      if (r?.vivo) aviso = 'Tu fondo era animado: pulsa «Establecer» en la pantalla que se ha abierto';
-      st.fondosPuestos = {}; guardarLocal('fondosPuestos', {});
-    }
-    if (todo || que === 'iconos') { await nativo.quitarIconos(); guardarLocal('packIconos', null); }
-    if (todo || que === 'sonidos') { const r = await nativo.restaurarSonidos(); if (r?.permiso === false) { toast('Da permiso a ImaginArt para «Modificar ajustes del sistema» y vuelve a pulsar', 6000); if (!todo) return; } }
-    if (st.aplicado) {
-      const p = { ...st.aplicado.partes };
-      if (todo) st.aplicado = null; else { if (que === 'sonidos') SONIDOS_TEMA.forEach(([x]) => { p[x] = false; }); else p[que] = false; st.aplicado.partes = p; }
-      guardarLocal('aplicado', st.aplicado);
-    }
-    enviarAjustesInicio(); aplicarApariencia();
-    ManagerStats.evento('restaurar', { q: que });
-    if (['sinCopia', 'volver'].includes(st.hoja?.tipo)) st.hoja = null;
-    toast(aviso || (todo ? 'Todo como lo tenías antes de ImaginArt' : { fondo: fabrica ? 'Fondo de fábrica puesto' : 'Tu fondo de antes', iconos: 'Tus iconos de antes', letra: 'Tu letra de antes', colores: 'Tus colores de antes', sonidos: 'Tus sonidos de antes' }[que]), aviso ? 8000 : 3200);
-    // Lo último, porque sale de la app: la pantalla de inicio que tenías
-    if (todo && st.movil?.esInicio) await nativo.volverInicio();
-  } catch (e) { toast(`No se pudo: ${e.message}`); }
+/**
+ * Volver a como lo tenías antes de ImaginArt: una parte o todo. Cada cosa va por su cuenta: si una falla, las demás
+ * vuelven igual. fabrica: el fondo de fábrica (solo si se pide); copia: cuál de las guardadas; sinFondo: dejar el que hay.
+ */
+async function volverAlOriginal(que, { fabrica = false, copia = '', sinFondo = false } = {}) {
+  const todo = que === 'todo'; const conFondo = (todo || que === 'fondo') && !sinFondo;
+  if (conFondo && !fabrica && !copia) {
+    // Con una sola copia no hay duda; con varias o ninguna, se elige viéndolas
+    const a = await nativo.estadoAntes(); if (a) st.antes = a; const l = a?.copias || [];
+    if (l.length === 1) copia = l[0].id; else if (a) { abrirHoja({ tipo: 'sinCopia', que }); return; }
+  }
+  const bien = []; const mal = []; let aviso = ''; let aMano = false;
+  const paso = async (nombre, f) => { try { if (await f() !== false) bien.push(nombre); } catch (e) { mal.push(`${nombre} (${e.message})`); } };
+  st.ocupado = 'Dejándolo como estaba…'; pintarHoja();
+  if (conFondo) await paso('fondo', async () => {
+    const r = await nativo.restaurarFondo(fabrica, copia);
+    if (r?.sinCopia) throw new Error('no hay copia');
+    if (r?.vivo) aviso = 'Tu fondo era animado: pulsa «Establecer» en la pantalla que se ha abierto';
+    st.fondosPuestos = {}; guardarLocal('fondosPuestos', {});
+    if (r?.inicio === false) throw new Error('Android no ha dejado cambiarlo');
+    aMano = r?.bloqueo === false;
+  });
+  if (todo || que === 'iconos') await paso('iconos', async () => { await nativo.quitarIconos(); guardarLocal('packIconos', null); });
+  if (todo || que === 'sonidos') await paso('sonidos', async () => {
+    const r = await nativo.restaurarSonidos(); if (r?.permiso !== false) return true;
+    st.alVolver = async () => { await volverAlOriginal('sonidos'); if (todo && st.movil?.esInicio) await nativo.volverInicio().catch(() => {}); }; aviso = 'Da permiso a ImaginArt para «Modificar ajustes del sistema»: al volver se ponen tus sonidos'; return false;
+  });
+  if (st.aplicado) {
+    const p = { ...st.aplicado.partes };
+    if (todo) st.aplicado = null; else { if (que === 'sonidos') { if (bien.includes('sonidos')) SONIDOS_TEMA.forEach(([x]) => { p[x] = false; }); } else p[que] = que === 'fondo' ? !bien.includes('fondo') : false; st.aplicado.partes = p; }
+    guardarLocal('aplicado', st.aplicado);
+  }
+  enviarAjustesInicio(); aplicarApariencia();
+  ManagerStats.evento('restaurar', { q: que, mal: mal.length });
+  st.ocupado = ''; if (['sinCopia', 'volver'].includes(st.hoja?.tipo)) st.hoja = null;
+  if (aMano) st.hoja = { tipo: 'aMano', antes: true, inicio: todo && st.movil?.esInicio }; // al cerrarla, a la pantalla de inicio de siempre
+  const nombre = { fondo: fabrica ? 'Fondo de fábrica puesto' : 'Tu fondo de antes', iconos: 'Tus iconos de antes', letra: 'Tu letra de antes', colores: 'Tus colores de antes', sonidos: 'Tus sonidos de antes' }[que];
+  toast(aviso || (aMano ? 'Tu fondo de antes ya está en el inicio' : mal.length ? `No se pudo: ${mal.join(', ')}` : todo ? (sinFondo ? 'Todo como antes, menos el fondo' : 'Todo como lo tenías antes de ImaginArt') : nombre), aviso || mal.length ? 8000 : 3200);
+  nativo.estadoAntes().then((a) => { if (a) st.antes = a; }).catch(() => {});
   pintar(); pintarHoja();
+  // Lo último, porque sale de la app: la pantalla de inicio que tenías
+  if (todo && st.movil?.esInicio && !aMano && !st.alVolver) await nativo.volverInicio().catch(() => {});
 }
 
 // ---------- Apps del móvil (para los iconos) ----------
@@ -307,19 +359,44 @@ document.fonts?.addEventListener('loadingdone', () => encajarRelojes(document));
 function encajarRelojes(raiz) {
   for (const h of raiz.querySelectorAll('.m-reloj .rj-hora, .caja-reloj .rj-hora')) { h.style.zoom = ''; const c = h.closest('.m-reloj, .caja-reloj'); const w = h.getBoundingClientRect().width; const cabe = c.getBoundingClientRect().width * (h.closest('.rj-pastilla') ? 0.84 : 0.98); if (w > cabe && w) h.style.zoom = (cabe / w).toFixed(2); }
 }
-function pintarIconos(raiz = document) { encajarRelojes(raiz); encuadrar(raiz); for (const im of raiz.querySelectorAll('img[data-icono]:not([src])')) { const s = iconosListos.get(im.dataset.icono); if (s) im.src = s; else alVerIcono.observe(im); } }
+function pintarIconos(raiz = document) { encajarRelojes(raiz); encuadrar(raiz); for (const e of raiz.querySelectorAll('[data-nit]')) alVerFondo.observe(e); for (const im of raiz.querySelectorAll('img[data-icono]:not([src])')) { const s = iconosListos.get(im.dataset.icono); if (s) im.src = s; else alVerIcono.observe(im); } }
 const PACK_DE = new Map(); // clave → { pack, colores } para pintarIconos
 const claveDe = (pack, colores) => { const k = `${pack.coleccion}|${pack.estilo}|${pack.forma}|${pack.dibujos || ''}|${pack.motivo || ''}|${(pack.nombres || []).join()}|${colores.primario}|${colores.secundario}|${colores.acento}|${colores.modo}`; PACK_DE.set(k, { pack, colores }); return k; };
+
+// ---------- Fotos nítidas ----------
+// Las miniaturas de Wallhaven miden 300 px: en un móvil se ven borrosas. La app baja la foto buena, la reduce y la
+// guarda (nativo.vista); mientras llega se ve la pequeña. Con datos móviles, solo la del tema que se está viendo
+// (se cambia en Ajustes). De tres en tres.
+const nitidas = new Map(); const enCola = []; let bajando = 0; const pedidas = new Map();
+const quiereNitidas = () => !st.movil?.datosMoviles || st.ajustes.nitidasDatos;
+function nitida(im, urgente = false) {
+  if (nitidas.has(im.url)) return Promise.resolve(nitidas.get(im.url));
+  if (!pedidas.has(im.url)) pedidas.set(im.url, new Promise((ok, mal) => { enCola[urgente ? 'unshift' : 'push']({ url: im.url, ok, mal }); siguienteNitida(); }).finally(() => pedidas.delete(im.url)));
+  return pedidas.get(im.url);
+}
+async function siguienteNitida() {
+  if (bajando >= 3 || !enCola.length) return;
+  bajando++; const { url, ok, mal } = enCola.shift();
+  try {
+    const u = await nativo.vista(url, 1400);
+    // Ya cargada, para que al cambiarla no parpadee
+    await new Promise((si, no) => { const i = new Image(); i.onload = si; i.onerror = no; i.src = u; });
+    nitidas.set(url, u); ok(u);
+  } catch (e) { mal(e); }
+  bajando--; siguienteNitida();
+}
+const alVerFondo = new IntersectionObserver((l) => l.forEach((e) => { if (!e.isIntersecting) return; alVerFondo.unobserve(e.target); const url = e.target.dataset.nit;
+  nitida({ url }, true).then((u) => document.querySelectorAll(`[data-nit="${CSS.escape(url)}"]`).forEach((x) => { x.style.backgroundImage = `url("${u}")`; })).catch(() => {}); }), { rootMargin: '100px' });
 
 // ---------- Fondo duotono (la vista previa: el móvil hace lo mismo al ponerlo) ----------
 const duotonos = new Map();
 function vistaFondo(f, grande = false) {
   if (!f) return '';
-  if (!f.filtro?.duotono) return vistaDe(f, grande);
+  if (!f.filtro?.duotono) return nitidas.get(f.url) || vistaDe(f, grande);
   const k = claveDuo(f);
   if (!duotonos.has(k)) {
     duotonos.set(k, '');
-    nativo.miniatura(vistaDe(f, true), 900).then((d) => new Promise((ok) => {
+    nativo.miniatura(vistaPobre(f) ? f.url : vistaDe(f, true), 1400).then((d) => new Promise((ok) => {
       const img = new Image(); img.onload = () => {
         const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
         const px = x.getImageData(0, 0, c.width, c.height); const a = hexRgb(f.filtro.duotono[0]); const b = hexRgb(f.filtro.duotono[1]);
@@ -328,7 +405,7 @@ function vistaFondo(f, grande = false) {
       }; img.src = d;
     })).then((u) => { duotonos.set(k, u); document.querySelectorAll(`[data-duo="${CSS.escape(k)}"]`).forEach((e) => { e.style.backgroundImage = `url("${u}")`; }); }).catch(() => {});
   }
-  return duotonos.get(k) || vistaDe(f, grande);
+  return duotonos.get(k) || nitidas.get(f.url) || vistaDe(f, grande);
 }
 const hexRgb = (h) => { const n = parseInt(String(h).replace('#', ''), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 const claveDuo = (f) => `${f.vista}|${f.filtro.duotono.join()}`;
@@ -336,7 +413,7 @@ const claveDuo = (f) => `${f.vista}|${f.filtro.duotono.join()}`;
 function attrsFondo(f, colores, grande = false) {
   if (!f) return `style="background:linear-gradient(160deg, ${colores.primario}, ${colores.secundario} 60%, ${colores.fondo})"`;
   const u = vistaFondo(f, grande);
-  return `style="background-image:url(&quot;${esc(u)}&quot;);background-position:${(f.foco?.x ?? 0.5) * 100}% ${(f.foco?.y ?? 0.5) * 100}%;${f.filtro?.duotono ? '' : `filter:${filtroCss(f.filtro)}`}"${f.filtro?.duotono ? ` data-duo="${esc(claveDuo(f))}"` : ''}`;
+  return `style="background-image:url(&quot;${esc(u)}&quot;);background-position:${(f.foco?.x ?? 0.5) * 100}% ${(f.foco?.y ?? 0.5) * 100}%;${f.filtro?.duotono ? '' : `filter:${filtroCss(f.filtro)}`}"${f.filtro?.duotono ? ` data-duo="${esc(claveDuo(f))}"` : vistaPobre(f) && !nitidas.has(f.url) && (grande || quiereNitidas()) ? ` data-nit="${esc(f.url)}"` : ''}`;
 }
 
 // ---------- Vista de un tema: un móvil en pequeño ----------
@@ -374,8 +451,8 @@ function telefono(t, cual = 'inicio', { partes = null, mini = false, arrastrar =
     const barra = A.dock || mini ? `<div class="m-dock" style="background:${c.superficie}99">${dock.map((i) => app(i, false)).join('')}</div>` : '';
     if (cual === 'cajon') return `<div class="m-velo" style="background:${c.fondo}cc"></div><div class="m-cajon"><div class="m-buscar" style="color:${c.texto}">Buscar apps</div>${rejilla(col * 6)}</div>`;
     const rel = si('reloj') ? { estilo: 'lineas', ...t.reloj, ...(A.relojEstilo ? { estilo: A.relojEstilo } : {}) } : { estilo: 'lineas', color: 'blanco' };
-    const reloj = A.reloj ? relojHtml(rel, { familia: letra?.familia, colores: c, adornos: adornosDe(t) }) : '';
-    if (mini) return `<div class="m-reloj">${reloj}</div>${barra}`;
+    const reloj = A.relojInicio ? relojHtml(rel, { familia: letra?.familia, colores: c, adornos: adornosDe(t) }) : '';
+    if (mini) return `<div class="m-reloj">${reloj}</div><div class="m-abajo">${rejilla(A.relojInicio ? 4 : 8)}${barra}</div>`;
     // Escritorio: todas las apps a la vista, en páginas. Cajón: el escritorio limpio y las apps escondidas. Los dos: las tuyas a la vista y todas en el cajón
     if (modo === 'escritorio') return `<div class="m-reloj chico">${reloj}</div><div class="m-abajo">${rejilla(col * 5)}<div class="m-puntos"><i class="on"></i><i></i><i></i></div>${barra}</div>`;
     if (modo === 'cajon') return `<div class="m-reloj centro">${reloj}</div><div class="m-abajo"><div class="m-sube">⌃<span>Desliza para ver tus apps</span></div>${barra}</div>`;
@@ -385,7 +462,7 @@ function telefono(t, cual = 'inicio', { partes = null, mini = false, arrastrar =
 }
 const svgMini = (q) => (q === 'tel' ? '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.24 11 11 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1 11 11 0 0 0 .57 3.6 1 1 0 0 1-.25 1z"/></svg>' : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 4 7.5 6H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3.5L15 4zm3 4.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9z"/></svg>');
 /** Las pantallas que hay que enseñar: sin cajón si todas las apps están en el escritorio. */
-const PANTALLAS = () => [['inicio', 'Inicio'], ['bloqueo', 'Bloqueo'], ...(st.ajustes.inicio.modo === 'escritorio' ? [] : [['cajon', 'Cajón de apps']])];
+const PANTALLAS = () => [['bloqueo', 'Bloqueo'], ['inicio', 'Inicio'], ...(st.ajustes.inicio.modo === 'escritorio' ? [] : [['cajon', 'Cajón de apps']])];
 let vistos = null; // lo último que se ha enseñado, para verlo grande
 /** Los móviles de una hoja: al tocar uno se ve a pantalla completa. */
 const telefonos = (t, op = {}, cuales = PANTALLAS()) => (vistos = { t, op, cuales }) && `<div class="telefonos" data-scroll="telefonos">${cuales.map(([k, n], i) => `<figure ${op.arrastrar ? '' : `data-accion="verGrande" data-i="${i}"`}>${telefono(t, k, { ...op, arrastrar: !!op.arrastrar && k !== 'cajon' && (op.partes.donde === 'ambos' || op.partes.donde === k) })}<figcaption>${n}</figcaption></figure>`).join('')}</div>`;
@@ -396,8 +473,8 @@ function verGrande(i = 0) {
   d.innerHTML = `<div class="tira">${cuales.map(([k]) => `<div>${telefono(t, k, op)}</div>`).join('')}</div><p class="pie-grande"><span>${cuales.map(([, n]) => n).join(' · ')}</span>Desliza para ver las demás · toca para salir</p>`;
   document.body.appendChild(d); pintarIconos(d); const tira = d.querySelector('.tira'); tira.scrollLeft = i * tira.clientWidth;
 }
-const tarjetaTema = (t, accion = 'verTema', extra = '') => `<button class="tarjeta-tema" data-accion="${accion}" data-id="${esc(t.id)}" ${extra}>
-  ${telefono(t, 'inicio', { mini: true })}<span class="nombre-tema">${esc(t.nombre)}</span>
+const tarjetaTema = (t, accion = 'verTema', extra = '', sello = '') => `<button class="tarjeta-tema" data-accion="${accion}" data-id="${esc(t.id)}" ${extra}>
+  ${telefono(t, 'inicio', { mini: true })}${sello ? `<span class="sello">✓ ${sello}</span>` : ''}<span class="nombre-tema">${esc(t.nombre)}</span>
   <span class="puntos">${[t.colores.primario, t.colores.secundario, t.colores.acento, t.colores.fondo].map((x) => `<i style="background:${x}"></i>`).join('')}${t.aplicado ? `<em>✓ ${t.aplicado}</em>` : ''}</span></button>`;
 
 // Un índice de todos los temas que hay en pantalla (por id), para abrirlos
@@ -408,12 +485,13 @@ const recordar = (l) => { for (const t of l) TEMAS.set(t.id, t); return l; };
 const ICONOS_NAV = {
   inicio: '<path d="M3 11 12 3l9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   crear: '<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2 0-.6-.3-1-.6-1.4-.3-.4-.4-.8-.4-1.2 0-1 .8-1.6 1.8-1.6H17a4 4 0 0 0 4-4c0-4.4-4-7.8-9-7.8z"/><circle cx="7.5" cy="11" r="1.4" fill="var(--fondo)"/><circle cx="10.5" cy="7" r="1.4" fill="var(--fondo)"/><circle cx="15" cy="7.5" r="1.4" fill="var(--fondo)"/>',
+  mios: '<path d="M3 6a2 2 0 0 1 2-2h4.5l2 2.5H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 17.2s-3.6-2.1-3.6-4.4A1.9 1.9 0 0 1 12 11.9a1.9 1.9 0 0 1 3.6.9c0 2.3-3.6 4.4-3.6 4.4z" fill="var(--fondo)"/>',
   fondos: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m3 17 5-5 4 4 3-3 6 6" fill="none" stroke="var(--fondo)" stroke-width="2"/><circle cx="16" cy="9" r="2" fill="var(--fondo)"/>',
   iconos: '<rect x="3" y="3" width="8" height="8" rx="2.5"/><rect x="13" y="3" width="8" height="8" rx="4"/><rect x="3" y="13" width="8" height="8" rx="4"/><rect x="13" y="13" width="8" height="8" rx="2.5"/>',
   letras: '<path d="M4 20 10 4h2l6 16h-2.5l-1.6-4.5H7.1L5.5 20zm3.9-6.7h5.2L10.5 6z"/>',
   sonidos: '<path d="M4 9v6h4l5 4V5L8 9zm12.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/><path d="M14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/>',
 };
-const PESTANAS = [['inicio', 'Inicio'], ['crear', 'Crear'], ['fondos', 'Fondos'], ['iconos', 'Iconos'], ['letras', 'Letras'], ['sonidos', 'Sonidos']];
+const PESTANAS = [['inicio', 'Inicio'], ['crear', 'Crear'], ['mios', 'Mis temas'], ['fondos', 'Fondos'], ['iconos', 'Iconos'], ['letras', 'Letras'], ['sonidos', 'Sonidos']];
 const svgNav = (k) => `<svg viewBox="0 0 24 24" fill="currentColor">${ICONOS_NAV[k]}</svg>`;
 
 function cabecera() {
@@ -428,16 +506,18 @@ const cargando = (t = 'Buscando en todas las páginas…') => `<div class="carga
 function inicio() {
   const ev = proximos(60).slice(0, 8);
   const a = st.aplicado;
-  return `<section class="hero">
+  return `${a ? `<section class="tarjeta aplicado"><div>${telefono(a.tema, 'inicio', { mini: true })}</div><div class="cuerpo"><small>Tu tema ahora</small><b>${esc(a.tema.nombre)}</b>
+      <span class="muted">${PARTES.filter(([k]) => a.partes[k] && (k !== 'reloj' || st.ajustes.inicio.relojInicio)).map(([, n]) => n).join(' · ') || 'Nada aplicado'}</span>
+      <div class="botones"><button class="boton claro chico" data-accion="verTema" data-id="${esc(a.tema.id)}">Ver</button><button class="boton claro chico" data-accion="original" data-que="todo">↺ Volver a como lo tenía</button></div></div>
+      ${faltaPorHacer(a).length ? `<div class="falta">${faltaPorHacer(a).map((x) => `<div class="${x.duda ? 'duda' : ''}"><div><b>${x.duda ? '' : '👉 '}${esc(x.que)}</b><small>${esc(x.como)}</small></div><button class="boton ${x.duda ? 'claro' : ''} chico" data-accion="${x.accion}">${x.boton}</button></div>`).join('')}</div>` : ''}</section>` : ''}
+    <section class="hero">
       <h1>¿Qué tema te apetece?</h1><p>Escribe lo que sea, en cualquier idioma: «navidad», «ferrari 812», «águila real», «桜»…</p>
       ${buscador('crear', '', 'Crea un tema de…')}
       <div class="chips">${ev.slice(0, 3).map((e) => `<button class="chip" data-accion="buscarTema" data-q="${esc(e.nombre)}" data-evento="${e.id}">${e.emoji} ${esc(e.nombre)}</button>`).join('')}
         ${[...ev.slice(0, 2).flatMap((e) => ideasPara(e.nombre, 2, st.semilla)), ...barajar(INSPIRACION, st.semilla).slice(0, 3).flatMap((c) => ideasPara(c.nombre, 1, st.semilla))].map((q) => `<button class="chip" data-accion="buscarTema" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
     </section>
     ${st.movil?.esInicio ? `<section class="tarjeta vuelve"><div><b>🏠 Usas el inicio de ImaginArt</b><p class="muted peq">El de tu móvil sigue como lo dejaste.</p></div>${botonInicio()}</section>` : ''}
-    ${a ? `<section class="tarjeta aplicado"><div>${telefono(a.tema, 'inicio', { mini: true })}</div><div class="cuerpo"><small>Tu tema ahora</small><b>${esc(a.tema.nombre)}</b>
-      <span class="muted">${PARTES.filter(([k]) => a.partes[k]).map(([, n]) => n).join(' · ') || 'Nada aplicado'}</span>
-      <div class="botones"><button class="boton claro chico" data-accion="verTema" data-id="${esc(a.tema.id)}">Ver</button><button class="boton claro chico" data-accion="original" data-que="todo">↺ Volver a como lo tenía</button></div></div></section>` : ''}
+    ${st.mis.length ? `<section><div class="titulo-seccion"><h2>📁 Mis temas</h2><button class="enlace" data-accion="pestana" data-p="mios">Ver los ${st.mis.length}</button></div><div class="carrusel">${recordar(st.mis.slice(0, 8)).map((t) => tarjetaTema(t)).join('')}</div></section>` : ''}
     <section><div class="titulo-seccion"><h2>✨ Creados para ti</h2><button class="enlace" data-accion="crearMas">${st.creandoSola ? 'Creando…' : 'Crear más'}</button></div>
       ${st.creandoSola && st.auto.length ? cargando('Buscando escenas distintas y creando temas…') : ''}${st.auto.length ? st.auto.slice(0, 6).map((g) => `<p class="motivo">${esc(g.motivo)}</p><div class="carrusel">${recordar(g.temas).map((t) => tarjetaTema(t)).join('')}</div>`).join('')
         : st.creandoSola ? cargando('ImaginArt está creando temas para ti…') : '<p class="muted">Pulsa «Crear más»: ImaginArt busca fotos de los próximos eventos y de lo que te gusta y te hace temas.</p>'}</section>
@@ -464,13 +544,15 @@ async function siguienteEncuadre() {
     if (!im.foco) { const { foco, lisa } = await nativo.miniatura(vistaDe(im), 200).then(encuadre); im.foco = foco; im.lisa = lisa && !/minimal|negro|black|liso|oscur|dark/i.test(st.busqueda.texto || ''); }
     if (im.lisa) e.hidden = true; else e.querySelector('img').style.objectPosition = `${im.foco.x * 100}% 50%`;
   } catch { /* se queda centrada */ }
+  if (!im.lisa) aNitida(e, im);
   encuadrando--; siguienteEncuadre();
 }
-const encuadrar = (raiz) => { for (const e of raiz.querySelectorAll('.foto[data-foto]')) { const im = fotoDe.get(e.dataset.foto); if (im?.lisa) e.hidden = true; else if (im?.foco) e.querySelector('img').style.objectPosition = `${im.foco.x * 100}% 50%`; else if (im) alVerFoto.observe(e); } };
+const aNitida = (e, im) => { if (vistaPobre(im) && quiereNitidas() && !nitidas.has(im.url)) nitida(im).then((u) => { const i = e.isConnected && e.querySelector('img'); if (i) i.src = u; }).catch(() => {}); };
+const encuadrar = (raiz) => { for (const e of raiz.querySelectorAll('.foto[data-foto]')) { const im = fotoDe.get(e.dataset.foto); if (im?.lisa) e.hidden = true; else if (im) { if (im.foco) e.querySelector('img').style.objectPosition = `${im.foco.x * 100}% 50%`; if (!im.foco || (vistaPobre(im) && !nitidas.has(im.url))) alVerFoto.observe(e); } } };
 function fotoHtml(im, i, accion) {
   fotoDe.set(im.id, im);
   const p = pantalla(); const k = Math.min((im.ancho || 0) / p.ancho, (im.alto || 0) / p.alto);
-  return `<button class="foto" data-foto="${esc(im.id)}" data-accion="${accion}" data-i="${i}" style="aspect-ratio:${proporcion()}"><img src="${esc(vistaDe(im))}" alt="" loading="lazy" referrerpolicy="no-referrer">
+  return `<button class="foto" data-foto="${esc(im.id)}" data-accion="${accion}" data-i="${i}" style="aspect-ratio:${proporcion()}"><img src="${esc(nitidas.get(im.url) || vistaDe(im))}" alt="" loading="lazy" referrerpolicy="no-referrer">
     <span class="fuente">${esc(im.fuente.replace(/^Openverse · /, ''))}</span>${im.ancho ? `<span class="calidad ${k >= 1 ? 'top' : ''}">${im.ancho >= 3800 || im.alto >= 3800 ? '4K+' : `${Math.max(im.ancho, im.alto)} px`}</span>` : ''}${im.destacada ? '<span class="destacada">★</span>' : ''}</button>`;
 }
 // Una foto que no carga: se prueba otra vez al rato (a veces la página está saturada) y, si tampoco, se quita
@@ -494,14 +576,21 @@ function rejillaDe(b, accion, para) {
 
 function crear() {
   const b = st.busqueda;
-  return `<section class="hero pequeno"><h1>Crear un tema</h1><p>De una foto tuya o de lo que escribas salen 5 versiones: elige la que más te guste.</p>
+  return `<section class="hero pequeno"><h1>Crear un tema</h1>${b.texto ? '' : `<p>De una foto tuya o de lo que escribas salen 5 versiones: elige la que más te guste.</p>
       <div class="tres"><button class="grande" data-accion="desdeFoto"><span>📷</span><b>Desde una foto</b><small>De tu galería</small></button>
       <button class="grande" data-accion="enfocarBuscar"><span>🔎</span><b>Desde una idea</b><small>Busca en todo internet</small></button>
-      <button class="grande" data-accion="personalizado"><span>🎨</span><b>Personalizado</b><small>Tú eliges cada cosa</small></button></div>
+      <button class="grande" data-accion="personalizado"><span>🎨</span><b>Personalizado</b><small>Tú eliges cada cosa</small></button></div>`}
       ${buscador('crear', b.texto, 'Navidad, Ferrari 812, Tokio de noche…')}</section>
-    ${b.texto ? `<section><div class="titulo-seccion"><h2>Fotos de «${esc(b.texto)}»</h2><span class="muted peq">Toca una para ver sus 5 temas</span></div>${rejillaImagenes(b, 'temaDeFoto')}</section>` : ''}
-    <section><div class="titulo-seccion"><h2>📁 Mis temas</h2><span class="muted peq">${st.mis.length} · con copia en la nube</span></div>
-      ${st.mis.length ? `<div class="rejilla-temas">${recordar(st.mis).map((t) => tarjetaTema(t)).join('')}</div>` : '<p class="muted">Los temas que guardes salen aquí (y en tu copia de seguridad).</p>'}</section>`;
+    ${b.texto ? `<section><div class="titulo-seccion"><h2>Fotos de «${esc(b.texto)}»</h2><span class="muted peq">Toca una para ver sus 5 temas</span></div>${rejillaImagenes(b, 'temaDeFoto')}</section>` : ''}`;
+}
+
+/** Tus temas: los que guardas y los que has puesto (se guardan solos). */
+function mios() {
+  const a = st.aplicado?.tema;
+  return `<section class="hero pequeno"><h1>Mis temas</h1><p>Los que guardas y los que has puesto alguna vez. Toca uno para volver a ponerlo o cambiarlo.</p>
+      <div class="botones"><button class="boton chico" data-accion="pestana" data-p="crear">＋ Crear uno</button>${a || st.antes?.mio ? '<button class="boton claro chico" data-accion="original" data-que="todo">↺ Volver a como lo tenía</button>' : ''}</div></section>
+    <section>${st.mis.length ? `<div class="rejilla-temas">${recordar(st.mis).map((t) => tarjetaTema(t, 'verTema', '', a && t.id === a.id ? 'Puesto' : '')).join('')}</div>` : '<p class="muted">Aún no hay ninguno. Al aplicar o guardar un tema aparece aquí.</p>'}
+      <p class="muted peq">${nube.haySesion() ? 'También se guardan en tu cuenta. Si cambias de móvil: Ajustes › Copia de seguridad.' : 'Entra con Google para no perderlos al cambiar de móvil.'}</p></section>`;
 }
 
 function fondos() {
@@ -586,7 +675,7 @@ function pantallaEntrar() {
     </div></div></div>`;
 }
 
-const paginaHtml = () => `${cabecera()}<main class="pagina">${({ inicio, crear, fondos, iconos, letras, sonidos }[st.pestana] || inicio)()}</main>
+const paginaHtml = () => `${cabecera()}<main class="pagina">${({ inicio, crear, mios, fondos, iconos, letras, sonidos }[st.pestana] || inicio)()}</main>
     <nav class="barra">${PESTANAS.map(([k, n]) => `<button class="${st.pestana === k ? 'on' : ''}" data-accion="pestana" data-p="${k}">${svgNav(k)}<span>${n}</span></button>`).join('')}</nav>`;
 let pintado = null; // lo último que se pintó: si no ha cambiado nada, no se toca la pantalla (volver a pintarla parpadea)
 function pintar() {
@@ -635,17 +724,27 @@ const chipsDe = (l, valor, accion, peq = true) => l.map(([v, n]) => `<button cla
 const COLECCIONES = [['ph', 'Phosphor'], ['solar', 'Solar'], ['mdi', 'Material'], ['tabler', 'Tabler'], ['lucide', 'Lucide'], ['ri', 'Remix'], ['fluent', 'Fluent']];
 const FILTROS = [['', 'Tal cual'], ['vivo', 'Vivo'], ['noche', 'Oscuro'], ['pastel', 'Pastel'], ['duotono', 'Dos tonos']];
 const PANELES = [['colores', '🎨 Colores'], ['reloj', '🕒 Reloj'], ['letra', '🔤 Letra'], ['iconos', '🧩 Iconos'], ['apps', '📱 Apps'], ['fondo', '🖼️ Fondo'], ['sonidos', '🎵 Sonidos']];
+const igualColor = (a, b) => ['primario', 'secundario', 'acento', 'fondo'].every((k) => a[k]?.toUpperCase() === b[k]?.toUpperCase());
+/** Juegos de colores para elegir: cada uno con sus cuatro colores. */
+const juegos = (l, de, c) => `<div class="variantes juegos" data-scroll="${de}">${l.map((x) => `<button class="${igualColor(x.colores, c) ? 'on' : ''}" data-accion="juego" data-de="${de}" data-id="${esc(x.id)}" style="background:${x.colores.fondo};color:${x.colores.texto}"><span class="puntos">${['primario', 'secundario', 'acento', 'superficie'].map((k) => `<i style="background:${x.colores[k]}"></i>`).join('')}</span>${esc(x.nombre)}</button>`).join('')}</div>`;
+/** El grupo de paletas que se enseña primero: las de fiestas si el tema es de una; si no, las de naturaleza. */
+const grupoDe = (t) => (EVENTOS.some((e) => e.id === t.evento) || ['navidad', 'halloween', 'amor', 'pascua', 'carnaval', 'ano-nuevo'].includes(t.motivo) ? 'Fiesta' : 'Naturaleza');
 const PANEL = {
-  colores: (h, t) => { const c = t.colores; const color = (k, n) => `<label class="color"><input type="color" value="${esc(c[k])}" data-color="${k}"><span>${n}</span></label>`;
+  colores: (h, t) => { const c = t.colores;
     return `${h.temas.length > 1 ? `<div class="variantes" data-scroll="variantes">${h.temas.map((x, i) => `<button class="${i === h.i ? 'on' : ''}" data-accion="variante" data-i="${i}"><span class="puntos">${[x.colores.primario, x.colores.secundario, x.colores.fondo].map((y) => `<i style="background:${y}"></i>`).join('')}</span>${esc(VARIANTES.find((v) => v[0] === x.variante)?.[1] || x.variante)}</button>`).join('')}</div>` : ''}
       ${t.paleta?.length ? `<h3>Colores de la foto</h3><div class="paleta">${t.paleta.map((x) => `<button style="background:${esc(x)}" class="${x.toUpperCase() === c.primario.toUpperCase() ? 'on' : ''}" data-accion="colorFoto" data-v="${esc(x)}" aria-label="Usar este color"></button>`).join('')}</div>` : ''}
-      <h3>A tu gusto</h3><div class="colores">${color('primario', 'Principal')}${color('secundario', 'Secundario')}${color('acento', 'Acento')}${color('fondo', 'Fondo')}${color('superficie', 'Tarjetas')}${color('texto', 'Texto')}</div>${segmento('modoTema', [['oscuro', 'Oscuro'], ['claro', 'Claro']], c.modo)}`; },
-  reloj: (h, t) => { const rel = { estilo: 'lineas', color: 'blanco', ...t.reloj }; const ad = adornosDe(t); if (t.letra?.id) cargarLetra(t.letra.id, t.letra.familia);
-    return `${st.ajustes.inicio.relojEstilo ? '<p class="nota">En Ajustes tienes elegido el mismo reloj para todos los temas. <a href="#" data-accion="relojDelTema">Usar el de cada tema</a></p>' : ''}
-      <div class="relojes">${RELOJES.map(([v, n]) => `<button class="${rel.estilo === v ? 'on' : ''}" data-accion="relojEstilo" data-v="${v}"><span class="caja-reloj" style="background:linear-gradient(150deg, ${t.colores.primario}, ${t.colores.fondo})">${v === 'ninguno' ? '—' : relojHtml({ ...rel, estilo: v, adorno: false }, { familia: t.letra?.familia, colores: t.colores, fecha: false })}</span>${n}</button>`).join('')}</div>
+      <div class="titulo-seccion"><h3>Combinaciones con ese color</h3><button class="enlace" data-accion="coloresAzar">🎲 Sorpréndeme</button></div>${juegos(combinaciones(h.baseCombo || c.primario), 'combo', c)}
+      <h3>Paletas</h3><div class="chips fila" data-scroll="grupos">${PALETAS.map(([g]) => `<button class="chip peq ${(h.grupoColor || grupoDe(t)) === g ? 'on' : ''}" data-accion="grupoColor" data-v="${g}">${g}</button>`).join('')}</div>${juegos(PALETAS.find(([g]) => g === (h.grupoColor || grupoDe(t)))[1], 'paleta', c)}
+      <div class="sub">${segmento('modoTema', [['oscuro', 'Oscuro'], ['claro', 'Claro']], c.modo)}</div>`; },
+  reloj: (h, t) => { const rel = { estilo: 'lineas', color: 'blanco', ...t.reloj }; const ad = adornosDe(t); const A = st.ajustes.inicio; if (t.letra?.id) cargarLetra(t.letra.id, t.letra.familia);
+    return `<h3>Pantalla de bloqueo</h3><p class="muted peq">Ese reloj solo lo cambia tu móvil: Android no deja a ninguna app. ${esc(marcaDe(st.movil).reloj)}</p>
+      <div class="chips"><span class="chip"><i class="bola" style="background:${t.colores.primario}"></i>Color que le va: ${t.colores.primario}</span></div><button class="boton claro chico" data-accion="abrirBloqueo">🔒 Cambiar el reloj de bloqueo</button>
+      <h3>Pantalla de inicio</h3>${fila('Poner también un reloj en el inicio', A.relojInicio ? '' : 'Ahora no hay ninguno', interruptor(A.relojInicio, 'alternarInicio', 'data-k="relojInicio"'))}
+      ${!A.relojInicio ? '' : `${A.relojEstilo ? '<p class="nota">En Ajustes tienes elegido el mismo reloj para todos los temas. <a href="#" data-accion="relojDelTema">Usar el de cada tema</a></p>' : ''}
+      <div class="relojes">${RELOJES.filter(([v]) => v !== 'ninguno').map(([v, n]) => `<button class="${rel.estilo === v ? 'on' : ''}" data-accion="relojEstilo" data-v="${v}"><span class="caja-reloj" style="background:linear-gradient(150deg, ${t.colores.primario}, ${t.colores.fondo})">${relojHtml({ ...rel, estilo: v, adorno: false }, { familia: t.letra?.familia, colores: t.colores, fecha: false })}</span>${n}</button>`).join('')}</div>
       <h3>Color</h3><div class="chips">${COLORES_RELOJ.map(([v, n]) => `<button class="chip ${rel.color === v ? 'on' : ''}" data-accion="relojColor" data-v="${v}"><i class="bola" style="background:${colorReloj(v, t.colores)}"></i>${n}</button>`).join('')}</div>
       ${ad.length ? fila('Con dibujos del tema', 'Encima de la hora', interruptor(rel.adorno, 'relojAdorno')) : ''}
-      <p class="muted peq">Usa la letra del tema (cámbiala en «Letra»). El reloj de la pantalla de bloqueo es el de tu móvil: Android no deja cambiarlo.</p>`; },
+      <p class="muted peq">Usa la letra del tema (cámbiala en «Letra»).</p>`}`; },
   letra: (h, t) => { const L = st.letras.lista; const q = (h.buscaLetra || '').toLowerCase();
     const l = q && L ? L.filter((f) => f.familia.toLowerCase().includes(q)).slice(0, 24).map((f) => [f.id, f.familia]) : [...new Set([t.letra?.id, ...(h.letrasDelTema || []), ...POPULARES])].filter(Boolean).map((id) => [id, id === t.letra?.id ? t.letra.familia : FAMILIA(id)]);
     return `<input class="campo" data-campo="buscaLetra" value="${esc(h.buscaLetra || '')}" placeholder="Busca entre más de 1.700 letras…">
@@ -662,7 +761,7 @@ const PANEL = {
       ${fila('Nombres de las apps', '', interruptor(A.nombres, 'alternarInicio', 'data-k="nombres"'))}${fila('Barra de abajo', '', interruptor(A.dock, 'alternarInicio', 'data-k="dock"'))}
       <p class="nota">🔒 Es para la pantalla de inicio de ImaginArt. Cada opción guarda su propio escritorio: al cambiar de una a otra no se pierde ni se mueve nada, y la de tu móvil no se toca.</p>`; },
   fondo: (h, t) => { const m = st.movil || {};
-    return `${m.bloqueo !== false ? `<div class="sub">${segmento('donde', [['ambos', 'Inicio y bloqueo'], ['inicio', 'Solo inicio'], ['bloqueo', 'Solo bloqueo']], h.partes.donde)}</div>` : ''}
+    return `${m.bloqueo !== false ? `<div class="sub">${segmento('donde', [['ambos', 'Bloqueo e inicio'], ['bloqueo', 'Solo bloqueo'], ['inicio', 'Solo inicio']], h.partes.donde)}</div>` : ''}
       ${t.fondo ? `<h3>Tono</h3><div class="chips">${chipsDe(FILTROS, filtroDe(t.fondo.filtro), 'filtroTema')}</div>` : ''}
       <h3>Otra foto, con el mismo tema</h3><div class="chips"><button class="chip" data-accion="fotoMovilTema">📷 De tu móvil</button><button class="chip" data-accion="sinFotoTema">🎨 Sin foto</button></div>
       ${t.busqueda ? h.fotos ? h.fotos.length ? `<div class="rejilla-fotos">${h.fotos.map((im, i) => fotoHtml(im, i, 'otraFotoTema')).join('')}</div>` : '<p class="muted peq">No han salido más fotos.</p>' : cargando('Buscando más fotos…') : ''}`; },
@@ -675,13 +774,13 @@ function hojaTema(h) {
   const t = h.temas[h.i]; const p = h.partes; const m = st.movil || {};
   // Aún creando las 5 versiones (o no ha salido): el aviso, sin nada más
   if (!t) return `<div class="hoja-cab"><b>Creando tu tema</b><button class="cerrar" data-accion="cerrar">✕</button></div>${cargando(st.ocupado || 'Un momento…')}`;
-  const yaGuardado = st.mis.some((x) => x.id === t.id); const cual = h.panel || 'colores'; const parte = PARTES.find(([k]) => k === cual);
+  const yaGuardado = st.mis.some((x) => x.id === t.id); const cual = h.panel || 'colores'; const parte = cual !== 'reloj' && PARTES.find(([k]) => k === cual);
   return `<div class="hoja-cab"><input class="nombre-tema" data-campo="nombre" value="${esc(t.nombre)}" aria-label="Nombre del tema"><button class="cerrar" data-accion="cerrar">✕</button></div>
     <div class="arriba-tema">${telefonos(t, { partes: p })}
       <div class="chips fila tabs" data-scroll="tabs">${PANELES.map(([k, n]) => `<button class="chip ${cual === k ? 'on' : ''}" data-accion="panel" data-v="${k}">${n}</button>`).join('')}</div></div>
     <div class="grupo panel-tema">${parte ? fila(`Cambiar ${{ fondo: 'el fondo', colores: 'los colores', iconos: 'los iconos', letra: 'la letra', reloj: 'el reloj' }[cual]}`, p[cual] ? '' : 'Al aplicar se queda como lo tienes ahora', interruptor(p[cual], 'parte', `data-p="${cual}"`)) : ''}
       ${PANEL[cual](h, t)}</div>
-    ${m.esInicio ? '' : '<p class="nota">El reloj, los iconos y la letra se ven con la pantalla de inicio de ImaginArt. La de tu móvil no se toca y puedes volver a ella cuando quieras.</p>'}
+    ${m.esInicio || !(p.iconos || p.letra) ? '' : '<p class="nota">Los iconos y la letra se ven en la pantalla de inicio de ImaginArt: al aplicar, Android te pregunta si quieres usarla. La de tu móvil no se toca.</p>'}
     <div class="botones"><button class="boton claro chico" data-accion="compartirTema">${t.galeria && t.autor === nube.yo()?.uid ? '✓ En la galería' : 'Compartir en la galería'}</button>
       ${t.galeria && !yaGuardado ? `<button class="boton claro chico" data-accion="meGusta">♥ ${t.meGusta || 0}</button>` : ''}${yaGuardado ? '<button class="boton claro chico peligro" data-accion="borrarTema">Borrar</button>' : ''}</div>
     ${creditos(t.fondo)}${t.autorNombre ? `<p class="creditos">Compartido por ${esc(t.autorNombre)}${t.aplicado ? ` · aplicado ${t.aplicado} veces` : ''}</p>` : ''}
@@ -713,17 +812,28 @@ const fotoDelMovil = async () => { const f = await nativo.elegirFoto(); return {
 /** Antes de cambiar el fondo por primera vez, si Android no deja leer el que hay. */
 function hojaGuardarAntes() {
   return `<div class="hoja-cab"><b>Guarda tu fondo de ahora</b><button class="cerrar" data-accion="cerrar">✕</button></div>
-    <p>Así podrás volver a él cuando quieras. Android no deja que las apps vean tu fondo sin tu permiso.</p>
-    <div class="opcion"><b>🔓 Dar permiso y guardarlo</b><p class="muted">${(st.movil?.sdk || 35) >= 33 ? 'Se abre un ajuste de Android llamado «Acceso a todos los archivos»: actívalo y vuelve.' : 'Android te pide permiso para ver tus archivos: acéptalo.'} ImaginArt solo lo usa para copiar tu fondo; después lo puedes quitar.</p><button class="boton" data-accion="antesPermiso">Dar permiso</button></div>
+    <p>Así podrás volver a él cuando quieras. ${st.antes?.permiso ? 'Tu móvil no deja que ImaginArt lo copie, ni con permiso: elige tú la foto.' : 'Android no deja que las apps vean tu fondo sin tu permiso.'}</p>
+    ${st.antes?.permiso ? '' : `<div class="opcion"><b>🔓 Dar permiso y guardarlo</b><p class="muted">${(st.movil?.sdk || 35) >= 33 ? 'Se abre un ajuste de Android llamado «Acceso a todos los archivos»: actívalo y vuelve.' : 'Android te pide permiso para ver tus archivos: acéptalo.'} ImaginArt solo lo usa para copiar tu fondo; después lo puedes quitar.</p><button class="boton" data-accion="antesPermiso">Dar permiso</button></div>`}
     <div class="opcion"><b>📷 Elegir yo la foto</b><p class="muted">Si la tienes en la galería. Sin dar ningún permiso.</p><button class="boton claro" data-accion="antesFoto">Elegir la foto</button></div>
     <div class="opcion"><b>Seguir sin guardarlo</b><p class="muted">Para volver a tu fondo tendrás que ponerlo tú.</p><button class="boton claro" data-accion="antesNo">Seguir sin guardar</button></div>`;
 }
-/** Al volver, si no se guardó: no se pone el de fábrica por su cuenta. */
-function hojaSinCopia() {
-  return `<div class="hoja-cab"><b>¿Cuál era tu fondo?</b><button class="cerrar" data-accion="cerrar">✕</button></div>
-    <p>ImaginArt no tiene copia del fondo que tenías, así que no ha tocado nada.</p>
-    <div class="opcion"><b>📷 Está en mi galería</b><p class="muted">Elige la foto y se pone en inicio y en bloqueo.</p><button class="boton" data-accion="sinCopiaFoto">Elegir la foto</button></div>
-    <div class="opcion"><b>🏭 Poner el de fábrica</b><p class="muted">El que traía el móvil cuando lo compraste.</p><button class="boton claro" data-accion="sinCopiaFabrica">Poner el de fábrica</button></div>`;
+const cuando = (ms) => { const d = new Date(ms); const hoy = d.toDateString() === new Date().toDateString(); return hoy ? `Hoy, ${d.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })}` : d.toLocaleDateString('es', { day: 'numeric', month: 'short' }); };
+/** Las copias del fondo, para elegir a cuál volver (o decir cuál era, si no hay). */
+function hojaSinCopia(h) {
+  const l = st.antes?.copias || [];
+  return `<div class="hoja-cab"><b>${l.length ? '¿A cuál quieres volver?' : '¿Cuál era tu fondo?'}</b><button class="cerrar" data-accion="cerrar">✕</button></div>
+    ${st.ocupado ? cargando(st.ocupado) : `${l.length ? `<p class="muted">Los fondos que tenías cuando ImaginArt los cambió. A la izquierda, bloqueo; a la derecha, inicio.</p><div class="copias">${l.map((x, i) => `<button data-accion="volverACopia" data-id="${esc(x.id)}"><span>${miniCopia(x, 'bloqueo')}${miniCopia(x, 'inicio')}</span><b>${cuando(x.en)}</b><small>${i === l.length - 1 && l.length > 1 ? 'El primero' : i === 0 ? 'El último' : ''}</small></button>`).join('')}</div>`
+      : '<p>ImaginArt no tiene copia del fondo que tenías. Todavía no ha tocado nada.</p>'}
+    <div class="opcion"><b>📷 Está en mi galería</b><p class="muted">Elige la foto y se pone en inicio y en bloqueo.</p><button class="boton ${l.length ? 'claro' : ''}" data-accion="sinCopiaFoto">Elegir la foto</button></div>
+    ${h.que === 'todo' ? '<div class="opcion"><b>Dejar el fondo que hay</b><p class="muted">Vuelve todo lo demás: pantalla de inicio, iconos, letra, colores y sonidos.</p><button class="boton claro" data-accion="sinCopiaDejar">Volver sin tocar el fondo</button></div>' : ''}
+    <div class="opcion"><b>🏭 El de fábrica</b><p class="muted">El que traía el móvil cuando lo compraste.</p><button class="boton claro" data-accion="sinCopiaFabrica">Poner el de fábrica</button></div>`}`;
+}
+/** Cuando la marca no deja que una app cambie el fondo de bloqueo. */
+function hojaAMano(h) {
+  return `<div class="hoja-cab"><b>Falta la pantalla de bloqueo</b><button class="cerrar" data-accion="cerrar">✕</button></div>
+    <p>El fondo de inicio ya está. El de bloqueo, tu ${esc(marcaDe(st.movil).nombre)} no deja que lo cambie una app: ponlo tú en tres toques.</p>
+    <ol class="pasos"><li>Pulsa el botón y elige «Fondo de pantalla» o «Galería».</li><li>Elige «Pantalla de bloqueo».</li><li>Confirma.</li></ol>
+    <div class="botones grandes"><button class="boton" data-accion="fondoAMano">Ponerlo en el bloqueo</button></div>${h.antes ? '<p class="muted peq">Es el fondo que tenías antes.</p>' : ''}`;
 }
 /** Volver a la pantalla de inicio del móvil: sola o con todo lo demás. */
 function hojaVolver() {
@@ -733,8 +843,9 @@ function hojaVolver() {
     <div class="opcion"><b>🏠 Solo la pantalla de inicio</b><p class="muted">El fondo y los sonidos se quedan como están ahora.</p><button class="boton" data-accion="volverSoloInicio">Volver</button></div>
     <div class="opcion"><b>↺ Todo como lo tenía antes</b><p class="muted">La pantalla de inicio, tu fondo de inicio y de bloqueo y tus sonidos de antes de ImaginArt.</p><button class="boton claro" data-accion="original" data-que="todo">Dejarlo todo como antes</button></div>`;
 }
-const vistaAntes = () => { const a = st.antes; if (!a) return ''; const f = (k, n) => `<figure>${a[`vista_${k}`] ? `<img src="${a[`vista_${k}`]}" alt="">` : `<span>${a[k] === 'vivo' ? 'Fondo animado' : a[k] === 'igual' ? 'El mismo' : 'Sin copia'}</span>`}<figcaption>${n}</figcaption></figure>`;
-  return `<div class="de-antes">${f('inicio', 'Inicio')}${f('bloqueo', 'Bloqueo')}<div><b>${a.inicio ? 'Tu fondo de antes, guardado' : 'Aún no hay copia de tu fondo'}</b><p class="muted peq">${a.inicio ? 'Es el que volverá.' : 'Se guarda antes de cambiarlo.'}</p><button class="chip peq" data-accion="cambiarAntes">${a.inicio ? 'Es otro: elegir foto' : 'Elegir la foto'}</button></div></div>`; };
+const miniCopia = (x, k) => (x[`vista_${k}`] || (k === 'bloqueo' && x.bloqueo === 'igual' && x.vista_inicio) ? `<img src="${x[`vista_${k}`] || x.vista_inicio}" alt="">` : `<i>${x[k] === 'vivo' ? 'Fondo animado' : 'El mismo'}</i>`);
+const vistaAntes = () => { const l = st.antes?.copias; if (!l) return ''; const x = l[0];
+  return `<div class="de-antes">${x ? `<figure>${miniCopia(x, 'bloqueo')}<figcaption>Bloqueo</figcaption></figure><figure>${miniCopia(x, 'inicio')}<figcaption>Inicio</figcaption></figure>` : ''}<div><b>${x ? `${l.length} ${l.length === 1 ? 'fondo guardado' : 'fondos guardados'}` : 'Aún no hay copia de tu fondo'}</b><p class="muted peq">${x ? (l.length > 1 ? 'Al volver eliges cuál.' : 'Es el que volverá.') : 'Se guarda antes de cambiarlo.'}</p><button class="chip peq" data-accion="cambiarAntes">${x ? 'Es otro: elegir foto' : 'Elegir la foto'}</button></div></div>`; };
 
 const iconosAhora = () => { const a = st.aplicado; return a?.partes?.iconos ? claveDe(a.tema.iconos, a.tema.colores) : claveDe(ICONOS_DE_SIEMPRE, BASE_OSCURO); };
 function hojaFondo(h) {
@@ -742,9 +853,9 @@ function hojaFondo(h) {
   const t = { ...(a || { iconos: ICONOS_DE_SIEMPRE, letra: null }), colores: a?.colores || BASE_OSCURO, fondo: f };
   const partes = { ...(st.aplicado?.partes || { iconos: false, letra: false, reloj: false }), fondo: true, donde: h.donde };
   return `<div class="hoja-cab"><b>${esc(im.titulo || 'Fondo')}</b><button class="cerrar" data-accion="cerrar">✕</button></div>
-    ${telefonos(t, { partes, arrastrar: true }, [['inicio', 'Inicio'], ['bloqueo', 'Bloqueo']])}
+    ${telefonos(t, { partes, arrastrar: true }, [['bloqueo', 'Bloqueo'], ['inicio', 'Inicio']])}
     <p class="muted centro peq">Arrastra la foto para elegir qué parte se ve</p>
-    <div class="grupo centro">${(st.movil?.bloqueo !== false) ? segmento('dondeFondo', [['ambos', 'Inicio y bloqueo'], ['inicio', 'Solo inicio'], ['bloqueo', 'Solo bloqueo']], h.donde) : ''}</div>
+    <div class="grupo centro">${(st.movil?.bloqueo !== false) ? segmento('dondeFondo', [['ambos', 'Bloqueo e inicio'], ['bloqueo', 'Solo bloqueo'], ['inicio', 'Solo inicio']], h.donde) : ''}</div>
     ${st.ocupado ? `<div class="ocupado">${cargando(st.ocupado)}</div>` : `<div class="botones grandes"><button class="boton" data-accion="ponerFondo">Poner de fondo</button>
       <button class="boton claro" data-accion="fondoGrande">Verlo a pantalla completa</button><button class="boton claro" data-accion="temaDeFondo">Crear 5 temas con esta foto</button></div>`}
     ${creditos(im)}`;
@@ -763,17 +874,6 @@ function hojaPack(h) {
       <h3>Dónde están tus apps</h3>${dondeApps()}<p class="muted peq">El pack solo cambia el dibujo: no mueve ni quita ninguna app ni ningún widget.</p></div>
     ${st.ocupado ? `<div class="ocupado">${cargando(st.ocupado)}</div>` : `<div class="botones grandes"><button class="boton" data-accion="instalarPack">Instalar en todas mis apps</button></div>`}
     <p class="creditos">Iconos de Iconify (${esc(pack.coleccion)}), dibujos de Fluent Emoji (Microsoft, MIT) y logos de Simple Icons.</p>`;
-}
-
-function hojaIconosListos(h) {
-  return `<div class="hoja-cab"><b>Iconos listos</b><button class="cerrar" data-accion="cerrar">✕</button></div>
-    <p>Android no deja a una app cambiar los iconos de otra pantalla de inicio. Tienes dos formas de verlos, y ninguna toca tu pantalla de inicio de siempre: todo sigue en su sitio.</p>
-    <div class="opcion"><b>🏠 Pantalla de inicio de ImaginArt</b><p class="muted">Tiene su escritorio (con tus widgets), su cajón de aplicaciones y los iconos, la letra y los colores del tema. Al volver a la de tu móvil, la encuentras tal como la dejaste.</p>
-      <button class="boton" data-accion="usarInicio">Usarla</button></div>
-    <div class="opcion"><b>➕ Accesos directos</b><p class="muted">En tu pantalla de inicio de siempre, un acceso con el icono nuevo por cada app que elijas (Android pregunta por cada uno).</p>
-      <div class="elegir-apps">${(st.apps || []).slice(0, 40).map((a, i) => `<label><input type="checkbox" data-acceso="${i}" ><span>${esc(a.nombre)}</span></label>`).join('')}</div>
-      <button class="boton claro" data-accion="crearAccesos">Crear accesos</button></div>
-    <p class="muted peq">${esc(marcaDe(st.movil).iconos)}</p>`;
 }
 
 function hojaLetra(h) {
@@ -808,8 +908,8 @@ function hojaAjustes() {
     ${grupo('inicio', '🏠 Pantalla de inicio de ImaginArt', `<p class="muted peq">Mantén pulsado el escritorio para añadir apps o widgets, y una app para moverla o quitarla. Nada se mueve solo. Con ella, los iconos, la letra y los colores del tema se ven en todo el móvil, sea de la marca que sea.</p>
       ${fila(m.esInicio ? '✓ La estás usando' : 'No la estás usando', '', botonInicio())}
       ${fila('Dónde están tus apps', '', '')}<div class="sub">${dondeApps()}</div>
-      ${fila('Reloj grande', 'Arriba del escritorio', interruptor(a.inicio.reloj, 'alternarInicio', 'data-k="reloj"'))}
-      ${a.inicio.reloj ? `<div class="chips">${chipsDe([['', 'El de cada tema'], ...RELOJES.filter(([v]) => v !== 'ninguno')], a.inicio.relojEstilo || '', 'relojSiempre')}</div>` : ''}
+      ${fila('Reloj grande', 'Arriba del escritorio', interruptor(a.inicio.relojInicio, 'alternarInicio', 'data-k="relojInicio"'))}
+      ${a.inicio.relojInicio ? `<div class="chips">${chipsDe([['', 'El de cada tema'], ...RELOJES.filter(([v]) => v !== 'ninguno')], a.inicio.relojEstilo || '', 'relojSiempre')}</div>` : ''}
       ${fila('Columnas', '', segmento('columnas', [[4, '4'], [5, '5'], [6, '6']], a.inicio.columnas))}
       ${fila('Nombres de las apps', '', interruptor(a.inicio.nombres, 'alternarInicio', 'data-k="nombres"'))}
       ${fila('Barra de abajo', 'Las apps que pongas tú', interruptor(a.inicio.dock, 'alternarInicio', 'data-k="dock"'))}
@@ -818,9 +918,9 @@ function hojaAjustes() {
       ${fila('Compartirlos en la galería', 'Para que los demás también puedan usarlos', interruptor(a.compartirAuto, 'alternar', 'data-k="compartirAuto"'))}
       <p class="muted peq">Lo que ha aprendido de ti: ${esc(Object.entries(gustos().palabras).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([k]) => k).join(', ') || 'aún nada')}</p>
       <button class="boton claro chico" data-accion="olvidarGustos">Olvidar lo aprendido</button>`)}
-    ${grupo('paginas', '🌐 Páginas de donde saca el contenido', st.paginas ? `<p class="muted peq">${st.paginas.length} páginas, de todo el mundo. La lista crece sola.</p>
+    ${grupo('paginas', '🌐 Páginas de donde saca el contenido', `${fila('Fotos nítidas también con datos', 'Al buscar baja cada foto entera (2 a 10 MB). Con wifi lo hace siempre', interruptor(a.nitidasDatos, 'alternar', 'data-k="nitidasDatos"'))}${st.paginas ? `<p class="muted peq">${st.paginas.length} páginas, de todo el mundo. La lista crece sola.</p>
       <div class="lista-paginas">${st.paginas.map((p) => `<div class="pagina-fuente">${p.fija && p.tipo === 'imagenes' ? interruptor(!a.fuentes || a.fuentes.includes(p.id), 'fuente', `data-id="${p.id}"`) : '<span class="punto"></span>'}
-        <div><b>${esc(p.nombre)}</b><small>${esc(p.que)}${p.idiomas ? ` · ${esc(p.idiomas)}` : ''}</small></div>${p.web ? `<button class="enlace" data-accion="abrir" data-url="${esc(p.web)}">Web</button>` : ''}</div>`).join('')}</div>` : '<button class="boton claro chico" data-accion="verPaginas">Ver la lista</button>')}
+        <div><b>${esc(p.nombre)}</b><small>${esc(p.que)}${p.idiomas ? ` · ${esc(p.idiomas)}` : ''}</small></div>${p.web ? `<button class="enlace" data-accion="abrir" data-url="${esc(p.web)}">Web</button>` : ''}</div>`).join('')}</div>` : '<button class="boton claro chico" data-accion="verPaginas">Ver la lista</button>'}`)}
     ${grupo('creditos', '🎵 Créditos', `<p class="muted peq">Sonidos: composiciones de ImaginArt con muestras de instrumentos de tonejs-instruments (CC BY 3.0) y sonidos de Android (AOSP, Apache 2.0).
       Iconos: Phosphor, Material Design Icons, Tabler, Remix, Lucide, Fluent, Solar (480 Design, CC BY 4.0) y Simple Icons, a través de Iconify. Los logos son de sus marcas. Cada foto lleva su autor y su licencia al abrirla.</p>`)}
     ${grupo('movil', `📱 Tu móvil: ${esc(m.marca || '')} ${esc(m.modelo || '')}`, `<p class="muted peq">${esc(b.capa)} · Android ${esc(m.android || '?')} · pantalla ${m.ancho} × ${m.alto}</p>
@@ -838,7 +938,7 @@ function pintarHoja() {
   // Lo que se desliza de lado se queda donde estaba, y si se está escribiendo, el cursor también
   const lados = new Map([...panel.querySelectorAll('[data-scroll]')].map((e) => [e.dataset.scroll, e.scrollLeft])); const foco = panel.contains(document.activeElement) ? document.activeElement.dataset?.campo : ''; const cursor = foco ? document.activeElement.selectionStart : 0;
   try {
-    panel.innerHTML = ({ tema: hojaTema, fondo: hojaFondo, pack: hojaPack, letra: hojaLetra, ajustes: hojaAjustes, iconosListos: hojaIconosListos, guardarAntes: hojaGuardarAntes, sinCopia: hojaSinCopia, volver: hojaVolver }[h.tipo] || (() => ''))(h);
+    panel.innerHTML = ({ tema: hojaTema, fondo: hojaFondo, pack: hojaPack, letra: hojaLetra, ajustes: hojaAjustes, aMano: hojaAMano, guardarAntes: hojaGuardarAntes, sinCopia: hojaSinCopia, volver: hojaVolver }[h.tipo] || (() => ''))(h);
   } catch (e) {
     // Que nunca se quede la hoja en blanco: el error a la vista y a Manager Dev
     ManagerStats.fallo(e, `hoja ${h.tipo}`);
@@ -853,7 +953,7 @@ function pintarHoja() {
   if (h.tipo === 'tema' && h.panel === 'fondo') masFotosDelTema(h);
 }
 function abrirHoja(h) { st.hoja = h; st.ocupado = ''; const p = document.querySelector('#hoja .panel'); if (p) p.scrollTop = 0; pintarHoja(); }
-function cerrarHoja() { callar(); const { hoja } = st; st.hoja = hoja?.tipo === 'guardarAntes' ? hoja.hoja : null; pintarHoja(); }
+function cerrarHoja() { callar(); const { hoja } = st; st.hoja = hoja?.tipo === 'guardarAntes' ? hoja.hoja : null; pintarHoja(); if (hoja?.tipo === 'aMano' && hoja.inicio) nativo.volverInicio().catch(() => {}); }
 
 /** En la hoja de un fondo: arrastrar la imagen para elegir qué parte se ve en la pantalla. */
 function prepararArrastre(panel) {
@@ -979,18 +1079,9 @@ async function instalarPack(h) {
     guardarLocal('packIconos', pack.id); enviarAjustesInicio();
     ManagerStats.evento('iconos_instalados', { p: pack.id });
     st.ocupado = ''; toast(`${apps.length} iconos listos`);
-    if (!st.movil?.esInicio) { st.hoja = { tipo: 'iconosListos', pack }; } else cerrarHoja();
+    cerrarHoja(); preguntarInicio();
   } catch (e) { st.ocupado = ''; toast(`No se pudo: ${e.message}`); }
   pintarHoja();
-}
-async function crearAccesosDirectos() {
-  const marcadas = [...document.querySelectorAll('[data-acceso]:checked')].map((x) => st.apps[Number(x.dataset.acceso)]).filter(Boolean);
-  if (!marcadas.length) return toast('Elige alguna app');
-  const t = st.hoja.tema; const pack = t ? t.iconos : { ...st.hoja.pack };
-  const colores = t?.colores || st.aplicado?.tema?.colores || st.hoja.pack?.colores || BASE_OSCURO;
-  const lista = [];
-  for (const a of marcadas) lista.push({ paquete: a.paquete, nombre: a.nombre, icono: await dibujar(a, pack, colores) });
-  try { const r = await nativo.crearAccesos(lista); toast(`Pedidos ${r.n || lista.length} accesos: acepta cada uno en tu pantalla de inicio`); } catch (e) { toast(e.message); }
 }
 async function usarLetra(f) {
   st.ocupado = 'Descargando la letra…'; pintarHoja();
@@ -1000,9 +1091,9 @@ async function usarLetra(f) {
     const base = st.aplicado?.tema || { id: 'letra', nombre: f.familia, colores: BASE_OSCURO, iconos: PACKS[0], variante: '' };
     st.aplicado = { tema: { ...base, letra: { id: f.id, familia: f.familia } }, partes: { ...(st.aplicado?.partes || {}), letra: true }, en: ahora() };
     guardarLocal('aplicado', st.aplicado); enviarAjustesInicio(); aplicarApariencia();
-    ManagerStats.evento('letra_instalada', { l: f.id }); toast(`${f.familia} puesta en ImaginArt y su pantalla de inicio`);
+    ManagerStats.evento('letra_instalada', { l: f.id }); toast(`${f.familia} puesta en ImaginArt y en su pantalla de inicio`);
   } catch (e) { toast(`No se pudo: ${e.message}`); }
-  st.ocupado = ''; pintarHoja(); pintar();
+  st.ocupado = ''; pintarHoja(); pintar(); preguntarInicio();
 }
 const audio = new Audio();
 const marcarSonando = (id) => { st.sonidos.sonando = id; document.querySelectorAll('.play[data-id]').forEach((e) => { const on = e.dataset.id === id; e.classList.toggle('on', on); e.textContent = on ? '❚❚' : '▶'; }); if (st.pestana === 'sonidos') pintado = paginaHtml(); };
@@ -1066,7 +1157,7 @@ document.addEventListener('click', async (ev) => {
     case 'verTema': { const t = TEMAS.get(el.dataset.id) || st.mis.find((x) => x.id === el.dataset.id) || (st.aplicado?.tema?.id === el.dataset.id ? st.aplicado.tema : null);
       if (!t) break; const grupo = st.auto.find((g) => g.temas.some((x) => x.id === t.id))?.temas;
       abrirHoja({ tipo: 'tema', temas: grupo || [t], i: grupo ? grupo.findIndex((x) => x.id === t.id) : 0, partes: partesBase() }); aprender('ver', { tema: t }); break; }
-    case 'variante': callar(); h.i = Number(el.dataset.i); pintarHoja(); break;
+    case 'variante': callar(); h.baseCombo = null; h.i = Number(el.dataset.i); pintarHoja(); break;
     case 'parte': h.partes[el.dataset.p] = !h.partes[el.dataset.p]; guardarLocal('partes', h.partes); pintarHoja(); break;
     case 'donde': h.partes.donde = el.dataset.v; guardarLocal('partes', h.partes); pintarHoja(); break;
     case 'aplicar': aplicar(h.temas[h.i], h.partes); break;
@@ -1088,7 +1179,7 @@ document.addEventListener('click', async (ev) => {
     case 'dondeFondo': h.donde = el.dataset.v; pintarHoja(); break;
     case 'ponerFondo': {
       const poner = async () => { if (!await fondoDeAntes(poner)) return; st.ocupado = 'Poniendo el fondo a la medida de tu pantalla…'; pintarHoja();
-      try { await ponerFondoSeguro({ ...h.img, foco: h.foco }, { donde: h.donde }); ManagerStats.evento('fondo_puesto', { f: h.img.fuente }); toast('¡Fondo puesto!'); }
+      try { const r = await ponerFondoSeguro({ ...h.img, foco: h.foco }, { donde: h.donde }); ManagerStats.evento('fondo_puesto', { f: h.img.fuente }); if (r.bloqueo === false) { st.ocupado = ''; abrirHoja({ tipo: 'aMano' }); return; } toast('¡Fondo puesto!'); }
       catch (e) { toast(`No se pudo: ${e.message}`); }
       st.ocupado = ''; pintarHoja(); }; await poner(); break; }
     case 'temaDeFondo': { const img = { ...h.img, foco: h.foco }; abrirTemaDeImagen(img, { texto: st.fondos.texto }); break; }
@@ -1101,9 +1192,11 @@ document.addEventListener('click', async (ev) => {
     case 'estiloPack': h.estilo = el.dataset.v; pintarHoja(); break;
     case 'coloresPack': h.colores = el.dataset.v; pintarHoja(); break;
     case 'instalarPack': instalarPack(h); break;
-    case 'crearAccesos': crearAccesosDirectos(); break;
     case 'volverInicio': abrirHoja({ tipo: 'volver' }); break;
-    case 'usarInicio': nativo.elegirInicio(); toast('Elige «ImaginArt» como pantalla de inicio (y «Siempre»)', 5000); break;
+    case 'usarInicio': if (st.movil?.simulado) toast('En tu móvil, Android te preguntará si quieres usarla'); else preguntarInicio(true); break;
+    case 'fondoAMano': { const r = await nativo.fondoAMano().catch(() => null); if (!r?.ok) toast('Aplica primero un tema o un fondo'); break; }
+    case 'abrirPaleta': { await nativo.abrirPaleta().catch(() => null); toast(marcaDe(st.movil).colores, 8000); break; }
+    case 'abrirBloqueo': { await nativo.abrirBloqueo().catch(() => null); toast(marcaDe(st.movil).reloj, 8000); break; }
     case 'temasMarca': nativo.abrirTemasMarca(); break;
     case 'catLetra': st.letras.cat = el.dataset.v; st.letras.pagina = 1; pintar(); break;
     case 'alfabeto': st.letras.alfabeto = el.dataset.v; st.letras.pagina = 1; pintar(); break;
@@ -1135,7 +1228,10 @@ document.addEventListener('click', async (ev) => {
     case 'cerrarGrande': $('#grande')?.remove(); break;
     case 'modoTema': editar((t) => { if (t.colores.modo === el.dataset.v) return; const [, C, H] = hexALch(t.colores.primario); const claro = el.dataset.v === 'claro';
       Object.assign(t.colores, { modo: el.dataset.v, fondo: claro ? lch(0.97, 0.012, H) : lch(0.17, Math.min(C, 0.03), H), superficie: claro ? '#FFFFFF' : lch(0.24, Math.min(C, 0.04), H), texto: claro ? lch(0.22, 0.03, H) : lch(0.96, 0.01, H), textoSuave: claro ? lch(0.45, 0.03, H) : lch(0.78, 0.03, H) }); }, false); break;
-    case 'colorFoto': editar((t) => { t.colores.primario = el.dataset.v; t.colores.sobrePrimario = hexALch(el.dataset.v)[0] > 0.68 ? '#111111' : '#FFFFFF'; }, false); break;
+    case 'grupoColor': h.grupoColor = el.dataset.v; pintarHoja(); break;
+    case 'juego': { const deCombo = el.dataset.de === 'combo'; h.baseCombo = deCombo ? h.baseCombo || h.temas[h.i].colores.primario : null; const l = deCombo ? combinaciones(h.baseCombo) : PALETAS.flatMap(([, x]) => x); const j = l.find((x) => x.id === el.dataset.id); if (j) { h.partes.colores = true; editar((t) => { t.colores = { ...t.colores, ...j.colores }; }, false); } break; }
+    case 'coloresAzar': { h.baseCombo = null; const l = [...PALETAS.flatMap(([, x]) => x), ...combinaciones(lch(0.68, 0.17, Math.random() * 360))]; const j = l[Math.floor(Math.random() * l.length)]; h.partes.colores = true; editar((t) => { t.colores = { ...t.colores, ...j.colores }; }, false); toast(j.nombre, 1500); break; }
+    case 'colorFoto': h.baseCombo = null; editar((t) => { t.colores.primario = el.dataset.v; t.colores.sobrePrimario = hexALch(el.dataset.v)[0] > 0.68 ? '#111111' : '#FFFFFF'; }, false); break;
     case 'relojEstilo': h.partes.reloj = true; editar((t) => { t.reloj = { color: 'blanco', adorno: false, ...t.reloj, estilo: el.dataset.v }; }); break;
     case 'relojColor': editar((t) => { t.reloj = { estilo: 'lineas', ...t.reloj, color: el.dataset.v }; }); break;
     case 'relojAdorno': editar((t) => { t.reloj = { estilo: 'lineas', ...t.reloj, adorno: !t.reloj?.adorno }; }); break;
@@ -1154,11 +1250,13 @@ document.addEventListener('click', async (ev) => {
     // Lo de antes
     case 'antesPermiso': h.esperando = true; nativo.permisoFondo(); break;
     case 'antesFoto': try { const f = await nativo.elegirFoto(); st.antes = await nativo.elegirAntes(f.url); const { seguir, hoja } = h; st.hoja = hoja; pintarHoja(); toast('Guardado: es el fondo al que volverás'); seguir(); } catch (e) { if (!/Sin foto|cancel/i.test(e.message)) toast(e.message); } break;
-    case 'antesNo': { guardarLocal('sinCopiaFondo', true); const { seguir, hoja } = h; st.hoja = hoja; pintarHoja(); seguir(); break; }
+    case 'antesNo': { st.sinCopiaUnaVez = true; const { seguir, hoja } = h; st.hoja = hoja; pintarHoja(); seguir(); break; }
     case 'cambiarAntes': try { const f = await nativo.elegirFoto(); st.antes = await nativo.elegirAntes(f.url); pintarHoja(); toast('Guardado: es el fondo al que volverás'); } catch { /* sin foto */ } break;
-    case 'sinCopiaFoto': try { const f = await nativo.elegirFoto(); st.antes = await nativo.elegirAntes(f.url); await volverAlOriginal(h.que); } catch (e) { if (!/Sin foto|cancel/i.test(e.message)) toast(e.message); } break;
+    case 'sinCopiaFoto': try { const f = await nativo.elegirFoto(); st.antes = await nativo.elegirAntes(f.url); await volverAlOriginal(h.que, { copia: st.antes?.copias?.[0]?.id || '' }); } catch (e) { if (!/Sin foto|cancel/i.test(e.message)) toast(e.message); } break;
+    case 'volverACopia': volverAlOriginal(h.que, { copia: el.dataset.id }); break;
+    case 'sinCopiaDejar': volverAlOriginal(h.que, { sinFondo: true }); break;
     case 'sinCopiaFabrica': volverAlOriginal(h.que, { fabrica: true }); break;
-    case 'volverSoloInicio': cerrarHoja(); nativo.volverInicio().then(() => toast('Ya tienes la pantalla de inicio de tu móvil. Si Android pregunta, elige la suya.', 5000)).catch(() => nativo.elegirInicio()); break;
+    case 'volverSoloInicio': cerrarHoja(); nativo.volverInicio().then(() => toast('Ya tienes la pantalla de inicio de tu móvil. Si Android pregunta, elige la suya.', 5000)).catch((e) => toast(e.message)); break;
     // Ajustes
     case 'plegar': { const ab = leerLocal('abiertos', {}); ab[el.dataset.id] = !ab[el.dataset.id]; guardarLocal('abiertos', ab);
       if (el.dataset.id === 'paginas' && ab.paginas && !st.paginas) paginas().then((l) => { st.paginas = l; pintarHoja(); }).catch(() => { st.paginas = PAGINAS; pintarHoja(); }); pintarHoja(); break; }
@@ -1190,7 +1288,6 @@ document.addEventListener('submit', (ev) => {
 document.addEventListener('input', (ev) => {
   const e = ev.target;
   if (e.matches('[data-muestra]')) { st.letras.muestra = e.value; document.querySelectorAll('.lista-letras .ejemplo').forEach((x) => { x.textContent = e.value || x.closest('.letra').querySelector('small').textContent.split(' · ')[0]; }); }
-  if (e.matches('[data-color]')) { const v = e.value.toUpperCase(); clearTimeout(e.t); e.t = setTimeout(() => editar((t) => { t.colores[e.dataset.color] = v; if (e.dataset.color === 'primario') t.colores.sobrePrimario = hexALch(v)[0] > 0.68 ? '#111111' : '#FFFFFF'; }, false), 250); }
   if (e.matches('[data-campo="nombre"]')) { const v = e.value; clearTimeout(e.t); e.t = setTimeout(() => editar((t) => { t.nombre = v || 'Mi tema'; }, false), 500); }
   if (e.matches('[data-campo="buscaLetra"]')) { st.hoja.buscaLetra = e.value; clearTimeout(e.t); e.t = setTimeout(pintarHoja, 300); }
 });
@@ -1214,7 +1311,7 @@ window.managerGoogle = async (token) => { try { await nube.entrarConTokenGoogle(
 function mirarAntes() { nativo.estadoAntes().then((a) => { if (a) { st.antes = a; if (st.hoja?.tipo === 'ajustes') pintarHoja(); } }); }
 window.managerVuelve = () => {
   // Al volver del ajuste de Android con el permiso dado: se guarda el fondo y sigue lo que se estaba haciendo
-  const h = st.hoja; if (h?.tipo === 'guardarAntes' && h.esperando) { h.esperando = false; nativo.guardarAntes().then((r) => { if (!r.listo) { toast('Android aún no deja leer el fondo: activa el permiso o elige tú la foto', 5000); return; } st.antes = r; st.hoja = h.hoja; pintarHoja(); toast('Tu fondo de ahora está guardado'); h.seguir(); }).catch(() => {}); } nativo.movil().then((m) => { const antes = st.movil?.esInicio; st.movil = m; if (antes !== m.esInicio) { pintar(); pintarHoja(); } }).catch(() => {}); };
+  const h = st.hoja; if (h?.tipo === 'guardarAntes' && h.esperando) { h.esperando = false; nativo.guardarAntes().then((r) => { st.antes = { ...st.antes, ...r }; if (!r.listo) { pintarHoja(); toast(r.permiso ? 'Tu móvil no deja copiar el fondo: elige tú la foto' : 'Falta activar el permiso', 5000); return; } st.antes = r; st.hoja = h.hoja; pintarHoja(); toast('Tu fondo de ahora está guardado'); h.seguir(); }).catch(() => {}); } if (st.alVolver) { const f = st.alVolver; nativo.sonidos().then((x) => { if (x?.permiso === false) return; st.alVolver = null; f(); }).catch(() => {}); } nativo.movil().then((m) => { const antes = st.movil?.esInicio; st.movil = m; if (antes !== m.esInicio) { pintar(); pintarHoja(); } }).catch(() => {}); };
 window.managerAtras = () => { if ($('#grande')) { $('#grande').remove(); return true; } if (st.hoja) { cerrarHoja(); return true; } if (st.pestana !== 'inicio') { irA('inicio'); return true; } return false; };
 window.managerIr = (p) => { if (p === 'volver') abrirHoja({ tipo: 'volver' }); else if (p === 'original') volverAlOriginal('todo'); else if (p === 'ajustes') abrirHoja({ tipo: 'ajustes' }); else if (PESTANAS.some(([k]) => k === p)) irA(p); };
 /** Una foto o un texto compartido desde otra app («Compartir › ImaginArt»). */

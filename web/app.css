@@ -101,8 +101,6 @@ section { margin:18px 0 26px; }
 .coleccion { display:flex; gap:12px; align-items:center; text-align:left; padding:10px 12px; border-radius:14px; background:var(--sup); border:1px solid var(--linea); }
 .coleccion .muestras { display:flex; gap:4px; } .coleccion .muestras img { width:22px; height:22px; } .coleccion small { display:block; color:var(--suave); font-size:11.5px; }
 .opcion { background:var(--fondo); border:1px solid var(--linea); border-radius:18px; padding:14px; margin:12px 0; } .opcion p { margin:4px 0 10px; }
-.elegir-apps { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; max-height:180px; overflow:auto; }
-.elegir-apps label { display:flex; gap:6px; align-items:center; padding:6px 10px; border-radius:999px; background:var(--sup); font-size:12.5px; }
 
 /* Letras */
 .muestra-texto { width:100%; padding:12px 16px; border-radius:14px; border:1px solid var(--linea); background:var(--fondo); margin-top:6px; font-size:16px; outline:none; }
@@ -222,3 +220,15 @@ section { margin:18px 0 26px; }
 .de-antes { display:flex; gap:12px; align-items:center; margin:8px 0 12px; } .de-antes figure { margin:0; width:52px; flex:none; font-size:10.5px; text-align:center; color:var(--suave); } .de-antes img, .de-antes figure > span { width:52px; height:104px; object-fit:cover; border-radius:10px; background:var(--fondo); display:grid; place-items:center; margin-bottom:3px; }
 #hoja .panel { scroll-padding-bottom:calc(var(--abajo) + 90px); }
 .foto[hidden] { display:none; }
+.variantes.juegos button { border-color:color-mix(in srgb, currentColor 22%, transparent); min-width:84px; } .variantes.juegos button.on { outline:2.5px solid var(--prim); outline-offset:1px; }
+.titulo-seccion h3 { margin:0; }
+.tarjeta-tema { position:relative; } .sello { position:absolute; left:8px; top:8px; font-size:11px; font-weight:800; padding:3px 8px; border-radius:999px; background:var(--prim); color:var(--sobre); }
+.falta { grid-column:1 / -1; display:flex; flex-direction:column; gap:10px; border-top:1px solid var(--linea); padding-top:12px; }
+.falta > div { display:flex; align-items:center; gap:12px; justify-content:space-between; } .falta .boton { flex:none; }
+.tarjeta.aplicado .falta small { display:block; text-transform:none; letter-spacing:0; font-size:12.5px; margin-top:2px; line-height:1.35; } .falta .duda b { font-weight:600; font-size:13.5px; }
+.copias { display:grid; grid-template-columns:repeat(auto-fill, minmax(132px, 1fr)); gap:12px; margin:10px 0 16px; }
+.copias button { display:flex; flex-direction:column; align-items:center; gap:3px; padding:10px; border:1px solid var(--linea); border-radius:18px; } .copias span { display:flex; gap:6px; margin-bottom:4px; }
+.copias img, .copias i { width:52px; height:110px; object-fit:cover; border-radius:10px; background:var(--linea); font-size:10px; font-style:normal; display:flex; align-items:center; justify-content:center; } .copias small { color:var(--suave); }
+.pasos { padding-left:20px; line-height:1.7; }
+.barra button { min-width:0; } .barra svg { padding:2px 9px; } .barra span { font-size:10px; white-space:nowrap; }
+.panel-tema .titulo-seccion { margin-top:14px; flex-wrap:nowrap; } .panel-tema .titulo-seccion .enlace { flex:none; }

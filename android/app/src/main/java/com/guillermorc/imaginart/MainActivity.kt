@@ -56,6 +56,25 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { responder(id, runCatching { Fotos.guardar(this@MainActivity, uri) }.getOrElse { JSONObject().put("error", it.message ?: "No se pudo leer la foto") }) }
     }
 
+    // Usar la pantalla de inicio de ImaginArt: la pregunta de Android, sin salir de la app
+    private var inicioPedido: String? = null
+    private var pedidoEn = 0L
+    private val rolInicio = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val si = Movil.inicioActual(this) == packageName; val nada = System.currentTimeMillis() - pedidoEn < 700
+        // Hay móviles que no enseñan la pregunta: entonces, el ajuste
+        if (!si && nada) Movil.elegirInicio(this)
+        inicioPedido?.let { id -> inicioPedido = null; responder(id, JSONObject().put("ok", si).put("ajustes", !si && nada)) }
+    }
+    private fun pedirInicio(id: String) {
+        Movil.prepararInicio(this)
+        val rol = if (Build.VERSION.SDK_INT >= 29) getSystemService(android.app.role.RoleManager::class.java) else null
+        if (Build.VERSION.SDK_INT >= 29 && rol != null && rol.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME) && !rol.isRoleHeld(android.app.role.RoleManager.ROLE_HOME)) {
+            inicioPedido = id; pedidoEn = System.currentTimeMillis()
+            // Un momento: Android tiene que enterarse de que ImaginArt ya se ofrece como pantalla de inicio
+            web.postDelayed({ runCatching { rolInicio.launch(rol.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME)) }.onFailure { inicioPedido = null; Movil.elegirInicio(this); responder(id, JSONObject().put("ok", false).put("ajustes", true)) } }, 350)
+        } else { Movil.elegirInicio(this); responder(id, JSONObject().put("ok", false).put("ajustes", true)) }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -210,7 +229,11 @@ class MainActivity : ComponentActivity() {
                 "miniatura" -> tarea(id) { JSONObject().put("datos", Fotos.miniatura(this@MainActivity, m.optString("url"), m.optInt("lado", 160))) }
                 // Fondo de pantalla
                 "ponerFondo" -> tarea(id) { Fondos.poner(this@MainActivity, m) }
-                "restaurarFondo" -> tarea(id) { Fondos.restaurar(this@MainActivity, m.optBoolean("fabrica")) }
+                "restaurarFondo" -> tarea(id) { Fondos.restaurar(this@MainActivity, m.optBoolean("fabrica"), m.optString("copia")) }
+                "fondoAMano" -> tarea(id) { JSONObject().put("ok", withContext(Dispatchers.Main) { Fondos.ponerAMano(this@MainActivity) }) }
+                "abrirPaleta" -> tarea(id) { JSONObject().put("ok", withContext(Dispatchers.Main) { Movil.abrirEstilo(this@MainActivity, paleta = true) }) }
+                "abrirBloqueo" -> tarea(id) { JSONObject().put("ok", withContext(Dispatchers.Main) { Movil.abrirEstilo(this@MainActivity, paleta = false) }) }
+                "vista" -> tarea(id) { JSONObject().put("url", Fotos.vista(this@MainActivity, m.getString("url"), m.optInt("lado", 900))) }
                 "guardarAntes" -> tarea(id) { Fondos.guardarAntes(this@MainActivity) }
                 "elegirAntes" -> tarea(id) { Fondos.elegirAntes(this@MainActivity, m.optString("url")) }
                 "estadoAntes" -> tarea(id) { Fondos.estado(this@MainActivity) }
@@ -223,10 +246,9 @@ class MainActivity : ComponentActivity() {
                 "apps" -> tarea(id) { JSONObject().put("apps", Iconos.apps(this@MainActivity)) }
                 "guardarIconos" -> tarea(id) { Iconos.guardar(this@MainActivity, m.optString("pack"), m.optJSONObject("iconos") ?: JSONObject()) }
                 "quitarIconos" -> tarea(id) { Iconos.quitar(this@MainActivity) }
-                "crearAccesos" -> tarea(id) { Iconos.accesos(this@MainActivity, m.optJSONArray("lista") ?: JSONArray()) }
                 "ajustesInicio" -> Inicio.guardarAjustes(this@MainActivity, m.optString("ajustes"))
                 "volverInicio" -> tarea(id) { withContext(Dispatchers.Main) { Movil.volverInicio(this@MainActivity) }; JSONObject().put("ok", true) }
-                "elegirInicio" -> runOnUiThread { Movil.elegirInicio(this@MainActivity) }
+                "elegirInicio" -> runOnUiThread { pedirInicio(id) }
                 // Letras
                 "instalarLetra" -> tarea(id) { Letras.instalar(this@MainActivity, m.optString("familia"), m.optString("url")) }
                 "abrirLetrasSistema" -> tarea(id) { JSONObject().put("ok", withContext(Dispatchers.Main) { Movil.abrirLetras(this@MainActivity) }) }

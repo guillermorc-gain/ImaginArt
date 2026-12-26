@@ -314,7 +314,7 @@ class InicioActivity : Activity() {
         reloj.color = runCatching { Color.parseColor(a.optString("relojColor")) }.getOrDefault(Color.WHITE)
         reloj.adorno = a.optString("relojAdorno").takeIf { it.startsWith("data:") }?.let { Iconos.deDataUrl(it) }
         cabecera.setPadding(0, px(if (modo == "escritorio") 10 else if (modo == "cajon") 72 else 24), 0, px(8)); reloj.actualizar()
-        cabecera.visibility = if (a.optBoolean("reloj", true)) View.VISIBLE else View.GONE
+        cabecera.visibility = if (a.optBoolean("reloj", false)) View.VISIBLE else View.GONE
         puntos.setTextColor(colorTexto)
         buscar.setTextColor(colorTexto); buscar.setHintTextColor((colorTexto and 0x00FFFFFF) or 0x99000000.toInt()); buscar.typeface = letraNombres
         buscar.background = GradientDrawable().apply { cornerRadius = 999f; setColor((superficie and 0x00FFFFFF) or 0x99000000.toInt()) }

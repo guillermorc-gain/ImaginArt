@@ -11,11 +11,8 @@ import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.util.Base64
-import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
-import androidx.core.graphics.drawable.IconCompat
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -97,21 +94,5 @@ object Iconos {
         runCatching { val ids = ShortcutManagerCompat.getShortcuts(c, ShortcutManagerCompat.FLAG_MATCH_PINNED).map { it.id }; ShortcutManagerCompat.disableShortcuts(c, ids, "Ya no tiene el icono de ImaginArt") }
         Inicio.avisar(c)
         JSONObject().put("ok", true)
-    }
-
-    /** Accesos directos en la pantalla de inicio que se use, con el icono del pack. Android pregunta por cada uno. */
-    suspend fun accesos(c: Context, lista: JSONArray): JSONObject {
-        if (!ShortcutManagerCompat.isRequestPinShortcutSupported(c)) throw IllegalStateException("Tu pantalla de inicio no deja crear accesos directos")
-        var n = 0
-        for (i in 0 until lista.length()) {
-            val a = lista.getJSONObject(i)
-            val abrir = c.packageManager.getLaunchIntentForPackage(a.getString("paquete")) ?: continue
-            val b = deDataUrl(a.getString("icono")) ?: continue
-            val info = ShortcutInfoCompat.Builder(c, "icono-${a.getString("paquete")}").setShortLabel(a.optString("nombre").ifBlank { "App" })
-                .setIcon(IconCompat.createWithBitmap(b)).setIntent(abrir.setAction(Intent.ACTION_MAIN)).build()
-            withContext(Dispatchers.Main) { if (ShortcutManagerCompat.requestPinShortcut(c, info, null)) n++ }
-            delay(700) // una pregunta detrás de otra
-        }
-        return JSONObject().put("ok", true).put("n", n)
     }
 }

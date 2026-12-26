@@ -16,19 +16,20 @@ versiones en pruebas y actualizarse desde la propia app. Se compila en tus Macs.
   Salen primero las fotos que mejor quedan en tu pantalla (resolución, forma vertical y las «destacadas» de Wikimedia).
 - **Todo va con el tema**: 39 temas (Navidad, Halloween, gatos, coches…, en `web/js/motivos.js`) tienen sus dibujos, sus
   formas de icono, su reloj y sus sonidos. Lo demás busca dibujos de lo que has escrito.
-- **Lo ves y lo oyes antes de aplicarlo**: móviles con la pantalla de inicio, la de bloqueo y el cajón, tal como quedarán
+- **Lo ves y lo oyes antes de aplicarlo**: móviles con la pantalla de bloqueo, la de inicio y el cajón, tal como quedarán
   (al tocarlos, a pantalla completa), y los sonidos (▶ para oírlos, 🔀 para cambiarlos).
-- **Lo cambias todo sin salir del tema**: colores, reloj (11 estilos), letra, iconos (dibujos, forma, estilo), dónde están
+- **Lo cambias todo sin salir del tema**: colores (los de la foto, 12 combinaciones por color y 38 paletas), reloj (11 estilos), letra, iconos (dibujos, forma, estilo), dónde están
   las apps, foto y sonidos. Lo que cambias va a las 5 versiones, y el tema de la galería no se toca: es una copia.
 - **Anime, solo si lo pides**: «navidad» da fotos de Navidad; «navidad anime», dibujos.
+- **Fotos nítidas**: solo salen las que tienen resolución de sobra para tu pantalla. Con wifi, lo que ves se baja en grande.
 - **Eliges qué cambiar**: al aplicar un tema puedes dejar sin cambiar el fondo, los colores, los iconos, la letra o el
   notificación, el tono o la alarma; y el fondo, solo en inicio, solo en bloqueo o en los dos.
 - **Secciones**: Inicio (eventos, creados para ti, galería e inspiración), Crear (desde foto, desde idea o
-  personalizado: tú eliges cada color, colección de iconos, estilo, forma, letra y sonido), Fondos, Iconos, Letras y Sonidos.
+  personalizado), Mis temas (los que guardas y los que pones: se guardan solos), Fondos, Iconos, Letras y Sonidos.
 - **Nada se mueve ni se quita solo**: aplicar un tema no toca dónde están tus apps ni tus widgets. Las apps
   pueden estar todas en el escritorio (como en un iPhone), escondidas en el cajón o en los dos; cada forma guarda su propio
   escritorio.
-- **Siempre puedes volver a como lo tenías**: antes de cambiar el fondo se guarda el que hay. Desde Android 13 leerlo pide
+- **Siempre puedes volver a como lo tenías**: antes de cambiar el fondo se guarda el que hay (sin pisar los guardados antes: si hay varios, eliges cuál). Desde Android 13 leerlo pide
   «Acceso a todos los archivos» (`MANAGE_EXTERNAL_STORAGE`, solo para eso); sin él, eliges tú la foto. El de fábrica solo se
   pone si lo pides. También los iconos, la letra, los colores y los sonidos, por separado o todo a la vez.
 - **Se retroalimenta y crea temas sola** (una vez al día): para los próximos eventos de todo el mundo (Navidad,
@@ -52,11 +53,15 @@ está como se dejó. Android no deja a una app leer ni copiar los widgets de otr
 
 ### Cómo cambia cada cosa en Android
 
+Lo que Android o la marca no dejan a una app sale en Inicio › «Tu tema ahora», con un botón que abre la pantalla del móvil
+donde se hace (`faltaPorHacer` en `app.js`, `marcas.js` y `Movil.abrirEstilo`).
+
 | | Cómo |
 |---|---|
-| Fondo de pantalla | La app lo pone sola (inicio y bloqueo), descargado en su calidad original y recortado a tu pantalla. |
-| Colores del sistema | En Android 12 o más (Material You) salen del fondo nuevo. Además, la app y su pantalla de inicio se ponen del color del tema. |
-| Iconos | Android no deja a una app cambiar los de otra pantalla de inicio: ImaginArt trae **su propia pantalla de inicio** (funciona en cualquier marca) y también crea **accesos directos** con el icono nuevo en la tuya. Cada app recibe un dibujo de Iconify (las marcas, su logo de Simple Icons); las que no tienen, su propio icono teñido. |
+| Fondo de pantalla | La app lo pone sola (inicio y bloqueo, por separado, y comprueba cada uno), descargado en su calidad original y recortado a tu pantalla. Si la marca no deja cambiar el de bloqueo, se pone a mano con un botón. |
+| Reloj de bloqueo | Solo lo cambia el móvil: hay un botón que abre su pantalla. El de la pantalla de inicio de ImaginArt es opcional. |
+| Colores del sistema | En Android 12 o más (Material You) salen del fondo nuevo; en Samsung hay que volver a elegir la paleta (hay un botón). Además, la app y su pantalla de inicio se ponen del color del tema. |
+| Iconos | Android no deja a una app cambiar los de otra pantalla de inicio: ImaginArt trae **su propia pantalla de inicio** (funciona en cualquier marca); al aplicar un tema, Android pregunta si quieres usarla. Cada app recibe un dibujo de Iconify (las marcas, su logo de Simple Icons); las que no tienen, su propio icono teñido. |
 | Letra | En la pantalla de inicio de ImaginArt y en la propia app. Para todo el móvil, abre donde lo deja tu marca (Samsung, Xiaomi, OPPO, vivo, Huawei…). |
 | Sonidos | Tono de llamada, notificación y alarma (Android pide «Modificar ajustes del sistema» una vez). |
 
@@ -86,7 +91,7 @@ hechos con muestras de tonejs-instruments —CC BY 3.0—, y 79 de Android —AO
 | Carpeta | Qué hay |
 |---|---|
 | `web/` | La pantalla (HTML + JS sin compilar). `color.js` (paleta y 5 versiones), `creador.js` (temas, lo aprendido y crear sola), `fuentes.js` e `idiomas.js` (páginas de contenido), `eventos.js`, `ideas.js` (escenas concretas para cada tema), `iconos.js` (packs), `motivos.js` (dibujos de cada tema), `reloj.js` (relojes; en el móvil los pinta `Reloj.kt`), `marcas.js`, `galeria.js` (nube) y `app.js`. |
-| `android/` | App Kotlin: WebView con `web/` dentro de la APK y lo nativo: entrar con Google (Credential Manager, o el navegador), fondos, sonidos, iconos y accesos directos, letras, la pantalla de inicio de ImaginArt (`InicioActivity`) y el actualizador. Paquete `com.guillermorc.imaginart`. |
+| `android/` | App Kotlin: WebView con `web/` dentro de la APK y lo nativo: entrar con Google (Credential Manager, o el navegador), fondos, sonidos, iconos, letras, la pantalla de inicio de ImaginArt (`InicioActivity`) y el actualizador. Paquete `com.guillermorc.imaginart`. |
 | `.github/workflows/` | `publicar.yml` compila la APK en tus Macs (`mis-macs`) y la publica en Releases (v1.N, en pruebas). `claude.yml` para los encargos a Claude Code. |
 
 ## Puesta en marcha (una vez)

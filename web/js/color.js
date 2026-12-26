@@ -213,6 +213,31 @@ export function cincoVersiones({ colores: p, luz = 0.5 }) {
   ];
 }
 
+// Combinaciones del círculo de color a partir del color principal: cuánto se gira para el secundario y el acento
+const COMBINACIONES = [['analogo', 'Vecinos', 30, -30], ['complementario', 'Opuestos', 180, 150], ['triada', 'Tríada', 120, 240], ['tetrada', 'Cuatro tonos', 90, 180], ['mono', 'Un solo color', 0, 0], ['partido', 'Opuesto partido', 150, 210]];
+/** Un juego de colores entero (con sus textos legibles) de tres colores, un fondo y el modo. */
+export function juego({ primario, secundario, acento, fondo, superficie }) {
+  const modo = luminancia(fondo) < 0.18 ? 'oscuro' : 'claro'; const h = hexALch(primario)[2]; const p = legible(primario, fondo, 3);
+  return { modo, primario: p, secundario, acento: legible(acento, fondo, 3), fondo, superficie, texto: modo === 'oscuro' ? lch(0.96, 0.012, h) : lch(0.2, 0.025, h),
+    textoSuave: lch(modo === 'oscuro' ? 0.78 : 0.42, 0.02, h), sobrePrimario: contraste('#FFFFFF', p) >= contraste('#111111', p) ? '#FFFFFF' : '#111111' };
+}
+/** Los juegos que salen de un color: cada combinación en oscuro y en claro. */
+export function combinaciones(hex) {
+  const [L, C, h] = hexALch(hex); const c = Math.min(0.24, Math.max(0.1, C));
+  return COMBINACIONES.flatMap(([id, nombre, a, b]) => [true, false].map((oscuro) => { const l = oscuro ? fija(L, 0.62, 0.8) : fija(L, 0.45, 0.62); const mono = id === 'mono';
+    return { id: `${id}-${oscuro ? 'o' : 'c'}`, nombre: `${nombre}${oscuro ? '' : ' claro'}`, colores: juego({ primario: lch(l, c, h), secundario: lch(mono ? l - 0.16 : l, mono ? c * 0.7 : c * 0.9, h + a), acento: lch(mono ? l + 0.12 : l + 0.06, mono ? c * 0.6 : c, h + b + 360),
+      fondo: oscuro ? lch(0.16, 0.03, h) : lch(0.975, 0.012, h), superficie: oscuro ? lch(0.23, 0.045, h) : lch(0.935, 0.03, h) }) }; }));
+}
+// Paletas hechas, por grupos: nombre|principal|secundario|acento|fondo|tarjetas
+const HECHAS = {
+  Fiesta: ['Navidad clásica|E5383B|2D9D5C|F4C95D|10201A|1C3329', 'Navidad dorada|D4AF37|B3202A|F7E7B4|1B0C0E|34161A', 'Nieve y acebo|C1121F|2A7F62|D4A017|F7F9F8|E6EEEA', 'Halloween|FF7A1A|8E44EC|B7F04A|130C1C|251733', 'San Valentín|FF4D7E|C2185B|FFB3C7|2A0C17|451628', 'Pascua|8E7CE0|5BB98C|F2A65A|FBF8FF|EEE8FB', 'Año Nuevo|F2C14E|7A86FF|FFFFFF|0A0C1C|171B36', 'Carnaval|FF3CAC|2BD2FF|FFE14D|1C0F3A|301C5E'],
+  Naturaleza: ['Océano|2EC4D6|2A6FDB|9BF6E4|06202E|0D3347', 'Bosque|5DB075|A3B18A|E9C46A|101C14|1D3024', 'Atardecer|FF7B54|D6336C|FFD56B|261127|3F1D3E', 'Aurora|4DE6B0|7C5CFF|67E8F9|081523|11283D', 'Desierto|D98E4A|A44A3F|F2D0A4|231712|3A271F', 'Lavanda|9D7BE0|C77DBA|7FB7E6|FAF7FF|ECE4FA', 'Otoño|E07A2F|9C2F2F|F2C14E|1F130D|362219', 'Cerezo|EE7FA8|A4597F|8CC084|FFF7FA|FCE6EE', 'Lluvia|7FA6C9|5B7086|C9DCEB|141B22|222D38', 'Tierra|A5673F|6B7F4E|D9A441|FAF5EE|EFE4D5'],
+  Neón: ['Cyberpunk|FF2E9A|00E5FF|F9F871|0B0716|1B1033', 'Matrix|39FF88|0FBF61|C6FFDD|020A05|0A1E12', 'Synthwave|FF6AD5|8C5BFF|FFB86B|160A2E|291552', 'Lima eléctrica|C6FF3D|3DDCFF|FF5FA2|0C100A|1B2416', 'Láser rojo|FF3B5C|FF9F1C|FFE66D|10060A|250E16', 'Azul eléctrico|3D7BFF|00D4FF|B28DFF|050A1C|0E1838'],
+  Suaves: ['Algodón de azúcar|E58FB8|8FB8E5|F2C078|FFF8FC|F9E9F3', 'Menta|4DB6A0|7CC6A4|F2A48C|F4FBF9|DFF2EC', 'Melocotón|EF8E6D|E8B25C|8DB8A8|FFF8F3|FCE9DE', 'Vainilla|C99A3C|A67C52|7FA99B|FFFCF3|F6EDD6', 'Cielo|5B9BE0|7FC8E8|F0A3B5|F5FAFF|E0EDFB', 'Lila gris|8F84B0|B093A8|86AFA8|F8F7FB|E9E6F0'],
+  Elegantes: ['Negro y oro|D4AF37|8C7326|F5E6B3|000000|141109', 'Blanco y negro|FFFFFF|9A9A9A|D6D6D6|000000|1A1A1A', 'Tinta sobre papel|1F1F1F|6B6B6B|B23A2E|FAFAF7|ECEBE5', 'Vino|B23A5B|7A2E45|E0B589|1A0A10|30141E', 'Esmeralda|2FA97C|C9A84C|A8E6CF|07160F|10291D', 'Zafiro|4A7BD8|8FA8D8|E0C179|0A1020|162038', 'Cobre|C77B4A|8A5A44|E8C2A0|15100E|291F1B', 'Grafito|8FA3B0|5F6F7A|E2B45C|14171A|23282D'],
+};
+export const PALETAS = Object.entries(HECHAS).map(([grupo, l]) => [grupo, l.map((x) => { const [nombre, ...c] = x.split('|'); const [primario, secundario, acento, fondo, superficie] = c.map((y) => `#${y}`); return { id: nombre, nombre, colores: juego({ primario, secundario, acento, fondo, superficie }) }; })]);
+
 /** Un color base (un tono) a un tema de colores, para crear desde cero. */
 export function desdeColor(hex, modo = 'oscuro') {
   const [L, C, h] = hexALch(hex);

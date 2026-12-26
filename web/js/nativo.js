@@ -94,12 +94,19 @@ export function ponerFondo({ url, donde = 'ambos', foco = { x: 0.5, y: 0.5 }, zo
   return llamar('ponerFondo', { url, donde, foco, zoom, filtro }, 180_000);
 }
 /** Vuelve a poner el fondo que había antes de ImaginArt (si se pudo guardar) o el de fábrica. */
-export const restaurarFondo = (fabrica = false) => (android ? llamar('restaurarFondo', { fabrica }, 60_000) : Promise.resolve({ ok: true }));
+export const restaurarFondo = (fabrica = false, copia = '') => (android ? llamar('restaurarFondo', { fabrica, copia }, 60_000) : Promise.resolve({ ok: true }));
+/** El último fondo, a la pantalla de Android para ponerlo a mano (en inicio o en bloqueo). */
+export const fondoAMano = () => (android ? llamar('fondoAMano', {}, 8000) : Promise.resolve({ ok: false }));
+/** «Fondo y estilo» del móvil: por los colores o por la pantalla de bloqueo (su reloj). */
+export const abrirPaleta = () => (android ? llamar('abrirPaleta', {}, 8000) : Promise.resolve({ ok: false }));
+export const abrirBloqueo = () => (android ? llamar('abrirBloqueo', {}, 8000) : Promise.resolve({ ok: false }));
+/** Una foto de internet a `lado` px de alto, nítida (las miniaturas de algunas páginas son diminutas). */
+export const vista = (url, lado = 900) => (android ? llamar('vista', { url, lado }, 60_000).then((r) => r.url) : Promise.resolve(url));
 /** Guarda una copia del fondo de ahora (para poder volver a él). */
 export const guardarAntes = () => (android ? llamar('guardarAntes', {}, 60_000) : Promise.resolve({ listo: true }));
 /** El fondo de antes, elegido a mano. */
-export const elegirAntes = (url) => (android ? llamar('elegirAntes', { url }, 60_000) : Promise.resolve({ inicio: 'foto', vista_inicio: url }));
-/** Lo que hay guardado para volver: { inicio: 'foto' | 'vivo' | '', vista_inicio, vista_bloqueo, puedeLeer }. */
+export const elegirAntes = (url) => (android ? llamar('elegirAntes', { url }, 60_000) : Promise.resolve({ copias: [{ id: 'c1', en: Date.now(), inicio: 'foto', bloqueo: 'igual', vista_inicio: url }] }));
+/** Los fondos guardados para volver: { copias: [{ id, en, inicio: 'foto' | 'vivo', bloqueo: 'foto' | 'igual', vista_inicio, vista_bloqueo }], puedeLeer }, el último primero. */
 export const estadoAntes = () => (android ? llamar('estadoAntes', {}, 30_000).catch(() => null) : Promise.resolve(null));
 export const permisoFondo = () => { if (android) llamar('permisoFondo', {}, 5000).catch(() => {}); };
 
@@ -116,8 +123,6 @@ export const apps = () => (android ? llamar('apps', {}, 60_000).then((d) => d.ap
 export const guardarIconos = (pack, iconos) => (android ? llamar('guardarIconos', { pack, iconos }, 120_000) : Promise.resolve({ ok: true, n: Object.keys(iconos).length }));
 /** Quita los iconos del pack: vuelven los originales. */
 export const quitarIconos = () => (android ? llamar('quitarIconos', {}, 15_000) : Promise.resolve({ ok: true }));
-/** Accesos directos con el icono nuevo en la pantalla de inicio que uses (Android pregunta por cada uno). */
-export const crearAccesos = (lista) => (android ? llamar('crearAccesos', { lista }, 120_000) : Promise.resolve({ ok: true, n: lista.length }));
 
 /** Descarga una letra (TTF/OTF) al móvil para la pantalla de inicio y los widgets de ImaginArt. */
 export const instalarLetra = (familia, url) => (android ? llamar('instalarLetra', { familia, url }, 120_000) : Promise.resolve({ ok: true }));
@@ -129,7 +134,8 @@ export const abrirTemasMarca = () => (android ? llamar('abrirTemasMarca', {}, 80
 /** Ajustes de la pantalla de inicio de ImaginArt (colores, letra, forma de los iconos, columnas…). */
 export const ajustesInicio = (ajustes) => avisarApp('ajustesInicio', { ajustes: JSON.stringify(ajustes) });
 /** Pide a Android elegir la pantalla de inicio (para usar la de ImaginArt o volver a la del móvil). */
-export const elegirInicio = () => avisarApp('elegirInicio');
+/** Pregunta (Android) si quieres usar la pantalla de inicio de ImaginArt: { ok, ajustes: se ha abierto el ajuste para elegirla }. */
+export const elegirInicio = () => (android ? llamar('elegirInicio', {}, 600_000) : Promise.resolve({ ok: false }));
 /** Vuelve, de un toque, a la pantalla de inicio que trae el móvil (lo del escritorio de ImaginArt se guarda). */
 export const volverInicio = () => (android ? llamar('volverInicio', {}, 15_000) : Promise.resolve({ ok: true }));
 

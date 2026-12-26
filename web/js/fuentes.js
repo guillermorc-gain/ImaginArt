@@ -41,7 +41,10 @@ export function vistaCommons(url, ancho = 500, original = 0) {
   return `${m[1]}${caben.find((w) => w >= ancho) || caben[caben.length - 1] || 250}px-${m[3]}`;
 }
 /** La vista previa de una imagen o del fondo de un tema (grande: para verla casi a pantalla completa). */
-export const vistaDe = (img, grande = false) => vistaCommons(img?.vista || img?.url, grande ? 960 : 500, img?.ancho);
+// Las «large» de Wallhaven son recortes apaisados de 432 × 243: de una foto vertical solo enseñan una franja del centro. La «orig» es la foto entera
+export const vistaDe = (img, grande = false) => vistaCommons((img?.vista || img?.url || '').replace('//th.wallhaven.cc/lg/', '//th.wallhaven.cc/orig/'), grande ? 960 : 500, img?.ancho);
+/** ¿Es una miniatura diminuta? Entonces, para verla nítida, hay que reducir la original en el móvil (nativo.vista). */
+export const vistaPobre = (img) => /\/\/th\.wallhaven\.cc\//.test(img?.vista || '') && !!img.url;
 
 /** La imagen a la medida de la pantalla (sin pasarse de la original): así se ve nítida en cada móvil. */
 export function urlPara(img, anchoPantalla = 1440, altoPantalla = 3200) {
@@ -70,12 +73,20 @@ const MAL_ETIQUETADAS = new Set(['72zkky', 'p8v33e']);
 // De animales, fotos de verdad: si no, «gatos» trae a Catwoman y dibujos en los que sale un gato en una esquina
 const FUERA_DIBUJOS = ' -"digital art" -artwork -illustration -drawing -comics -"fantasy art"';
 const FUERA_ANIME = '-anime -manga -"anime girls" -"fan art" -"video games"';
+// Ojo: Wallhaven recorta las palabras y para ella «anime» y «animals» son la misma: con «-anime» quita todas las fotos de
+// animales. Con animales, o si no se sabe de qué va, el anime se quita solo por sus otras etiquetas
+const FUERA_ANIME_ANIMALES = '-manga -"anime girls" -"anime boys" -"fan art" -"video games"';
+const FELINOS = ' -"big cats" -lion -tiger -leopard -jaguar -cheetah';
 
 /** vertical: true, false (solo horizontales) o null (de las dos, con el alto de una pantalla). anime: '' (se quitan también las etiquetas de anime que hay en «general»), 'solo' o 'serie'. sinGente: sin retratos. */
-async function wallhaven(texto, { pagina = 1, vertical = true, anime = '', sinGente = false, soloFotos = false } = {}) {
-  const busca = anime ? texto : `${texto} ${FUERA_ANIME}${sinGente ? ' -women -men -model -cosplay -superheroines' : ''}${soloFotos ? FUERA_DIBUJOS : ''}`;
-  const d = await pedirJson(`https://wallhaven.cc/api/v1/search?q=${q(busca)}&categories=${{ solo: '010', serie: '110' }[anime] || '100'}&purity=100&sorting=relevance&page=${pagina}${vertical === null ? '&atleast=1080x1920' : vertical ? '&ratios=portrait&atleast=1080x1920' : '&ratios=landscape&atleast=2560x1440'}`);
-  return (d.data || []).filter((w) => !MAL_ETIQUETADAS.has(w.id)).map((w) => ({ id: `wh-${w.id}`, url: w.path, vista: w.thumbs?.large || w.thumbs?.original, ancho: w.dimension_x, alto: w.dimension_y,
+async function wallhaven(texto, { pagina = 1, vertical = true, anime = '', sinGente = false, soloFotos = false, minimo = null } = {}) {
+  // Solo fotos que, recortadas a la forma del móvil, se vean nítidas en su pantalla
+  const [mw, mh] = minimo || [1080, 1920];
+  // «cats» → «+cat +animals»: tiene que ser el animal, no algo que se llame así
+  const animal = soloFotos && !anime ? `${texto.replace(/\b(cat|dog|bird|horse|fox|wolve|kitten|lion|tiger|bear|panda|owl|eagle|dolphin|whale|shark|elephant|penguin|parrot|rabbit)(e?s)\b/gi, (m, a) => (a === 'wolve' ? 'wolf' : a)).split(/\s+/).filter((x) => x && !/^(the|in|on|of|with|and|at|animals?)$/i.test(x)).map((x) => `+${x}`).join(' ')} +animals${/\bcats?\b/i.test(texto) ? FELINOS : ''}` : texto;
+  const busca = anime ? texto : `${animal} ${soloFotos || !sinGente ? FUERA_ANIME_ANIMALES : FUERA_ANIME}${sinGente ? ' -women -men -model -cosplay -superheroines' : ''}${soloFotos ? FUERA_DIBUJOS : ''}`;
+  const d = await pedirJson(`https://wallhaven.cc/api/v1/search?q=${q(busca)}&categories=${{ solo: '010', serie: '110' }[anime] || '100'}&purity=100&sorting=relevance&page=${pagina}${vertical === null ? `&atleast=${mw}x${mh}` : vertical ? `&ratios=portrait&atleast=${mw}x${mh}` : `&ratios=landscape&atleast=${Math.round(mh * 1.5)}x${mh}`}`);
+  return (d.data || []).filter((w) => !MAL_ETIQUETADAS.has(w.id)).map((w) => ({ id: `wh-${w.id}`, url: w.path, vista: w.thumbs?.original || w.thumbs?.large, ancho: w.dimension_x, alto: w.dimension_y,
     titulo: texto, autor: '', licencia: 'Wallhaven', enlace: w.url, fuente: 'Wallhaven', colores: w.colors || [], favoritos: w.favorites || 0, tam: null }));
 }
 
@@ -83,14 +94,14 @@ async function wallhaven(texto, { pagina = 1, vertical = true, anime = '', sinGe
 const NO_FONDO = /\b(maps?|mapa|diagram|chart|logo|stamps?|postage|banknotes?|documents?|newspaper|magazine|book cover|postcards?|poster|scan|scanned|plaque|memorial|signature|coat of arms|screenshot|schematic|herbarium|specimens?|x-ray|court|juror|parade|pageant|conference|meeting|politicians?|portraits? of|cropped|panosphere|360|flood|truce|geograph|christmas island|playground|bike rack|supermarket|advertis\w*|flyer|invitation|sheet music|manuscript|dinner|meal|cuisine|store|shop|mall|billboard|people of|group photo|ceremony|school|museum exhibit)\b/i;
 const raiz = (w) => (w.length > 4 ? w.replace(/(ies|es|s|y|e)$/, '') : w);
 const palabrasDe = (t) => norma(t).split(/[^a-z0-9\u0400-\uffff]+/).filter((w) => w.length > 2 || /\d/.test(w)).map(raiz);
-/** Las que de verdad son de lo que se busca: su título o sus etiquetas nombran casi todo lo escrito y no son un mapa, un cartel… */
+/** Las que de verdad son de lo que se busca: su título o sus etiquetas nombran todo lo escrito (o casi, si es largo) y no son un mapa, un cartel… */
 function delTema(lista, textos) {
   const buscas = textos.map(palabrasDe).filter((l) => l.length);
   const pedidoRaro = textos.some((t) => NO_FONDO.test(norma(t)));
   return lista.filter((im) => {
     const de = `${im.titulo} ${im.etiquetas || ''}`; const l = palabrasDe(de);
     if (!pedidoRaro && NO_FONDO.test(norma(de))) return false;
-    return !buscas.length || buscas.some((b) => b.filter((w) => l.some((x) => x === w || (w.length > 3 && x.startsWith(w)))).length >= Math.ceil(b.length * 0.6));
+    return !buscas.length || buscas.some((b) => b.filter((w) => l.some((x) => x === w || (w.length > 3 && x.startsWith(w)))).length >= (b.length < 4 ? b.length : Math.ceil(b.length * 0.75)));
   });
 }
 
@@ -195,8 +206,19 @@ export async function buscarImagenes(texto, { pantalla, fuentes = null, pagina =
     return { grupos: res.filter((r) => r.status === 'fulfilled').map((r) => r.value), fallos: res.filter((r) => r.status === 'rejected').length, total: res.length };
   };
   // De lo conocido («Navidad»), paisajes y cosas; las fotos con gente salen si se busca algo concreto
-  const soloFotos = ['gatos', 'perros', 'animales'].includes(temaDe(texto)?.id);
-  const wh = (x, o = {}) => usar('wallhaven') && wallhaven(x, { anime, sinGente: !!conocido, soloFotos, ...o });
+  // Sin los que también son coches o marcas (jaguar, mustang, puma…): esos se buscan tal cual
+  const soloFotos = ['gatos', 'perros', 'animales'].includes(temaDe(texto)?.id)
+    || (!/\b(car|cars|coches?|avion(es)?|aircraft|plane|jet|motos?|motorcycle|logo|equipo|team|tattoo)\b/i.test(norma(`${texto} ${en}`))
+      && /\b(cats?|kittens?|dogs?|pupp(y|ies)|wol(f|ves)|fox(es)?|lions?|tigers?|leopards?|cheetahs?|lynx|bears?|pandas?|koalas?|monkeys?|gorillas?|elephants?|giraffes?|zebras?|rhinos?|hippos?|deers?|horses?|cows?|sheep|goats?|pigs?|rabbits?|bunny|squirrels?|hedgehogs?|raccoons?|capybaras?|otters?|seals?|dolphins?|whales?|sharks?|turtles?|penguins?|owls?|eagles?|hawks?|falcons?|parrots?|hummingbirds?|flamingos?|peacocks?|swans?|ducks?|birds?|frogs?|lizards?|chameleons?|snakes?|crocodiles?|butterfl(y|ies)|bees?|ladybugs?|spiders?|jellyfish|octopus|seahorses?)\b/i.test(en));
+  const [W, H] = [pantalla?.ancho || 1080, pantalla?.alto || 2340];
+  // Recortada a la pantalla, al menos tres cuartas partes de sus píxeles (nadie lo nota); con menos, se ve borrosa
+  const minimo = [Math.max(1080, Math.round(W * 0.75)), Math.max(1920, Math.round(H * 0.75))];
+  const nitida = (i) => (i.ancho && i.alto ? Math.min(i.ancho / W, i.alto / H) >= 0.72 : i.fuente === 'NASA');
+  const wh = (x, o = {}) => usar('wallhaven') && wallhaven(x, { anime, sinGente: !!conocido, soloFotos, minimo, ...o });
+  // De los temas conocidos, Wallhaven tiene fondos de verdad de sobra; en las demás hay sobre todo fotos sueltas de gente
+  // y sitios. Solo se les pregunta si faltan (o si Wallhaven está quitada)
+  const basta = conocido && !anime && usar('wallhaven');
+  const esArte = /\b(arte|art|cuadros?|pinturas?|paint\w*|oleo|acuarela|watercolor|museo|museum|impresionis\w*|impressionis\w*|renacim\w*|barroc\w*|baroque|van gogh|monet|klimt|hokusai|ukiyo|goya|velazquez|renoir|cezanne|picasso|dali|adoration)\b/i.test(norma(`${texto} ${en}`));
   // Las demás páginas no tienen anime: solo mezclarían otras cosas
   const cm = (x, o) => !anime && usar('commons') && commons(x, o);
   const ov = (x, o) => !anime && usar('openverse') && openverse(x, o);
@@ -204,26 +226,27 @@ export async function buscarImagenes(texto, { pantalla, fuentes = null, pagina =
   let r = await buscarEn([
     wh(en, { pagina }),
     conocido && !anime && wh(en, { pagina, vertical: false }), // en 2K o más: recortadas al alto del móvil siguen nítidas
-    cm(en, { pagina: pagina - 1, ancho: pantalla?.ancho }),
-    !ligera && ov(en, { pagina, alta: true }),
+    !basta && cm(en, { pagina: pagina - 1, ancho: pantalla?.ancho }),
+    !basta && !ligera && ov(en, { pagina, alta: true }),
     // Lo escrito en tu idioma, aparte (juntas, Commons exige que la foto tenga todas las palabras)
     !ligera && !conocido && t.local && t.local.toLowerCase() !== en.toLowerCase() && cm(t.local, { pagina: pagina - 1 }),
-    ...extra.flatMap((v, i) => [wh(v, { vertical: null }), i < 2 && cm(v), i === 2 && ov(v)]),
+    ...extra.flatMap((v, i) => [wh(v, { vertical: null }), !basta && i < 2 && cm(v)]),
     !ligera && !anime && usar('nasa') && espacio && nasa(en, pagina),
-    !ligera && !anime && usar('artic') && artic(en, pagina),
-    !ligera && !anime && usar('cleveland') && cleveland(en, pagina),
+    !ligera && !anime && esArte && usar('artic') && artic(en, pagina),
+    !ligera && !anime && esArte && usar('cleveland') && cleveland(en, pagina),
   ]);
-  const cuantas = () => sinRepetir(r.grupos.flat()).length;
+  const cuantas = () => sinRepetir(r.grupos.flat().filter(nitida)).length;
   // Pocas: se piden también horizontales (se recortan), con menos palabras («ferrari 812» → «ferrari») y, si lo escrito
   // habla de un tema conocido («olas del mar» → Océano), escenas de ese tema, que van detrás
-  if (cuantas() < (ligera ? 4 : 24) && (pagina === 1 || !ligera)) {
+  if (cuantas() < (ligera ? 4 : basta ? 12 : 24) && (pagina === 1 || !ligera)) {
     const palabras = en.split(/\s+/);
     const corta = palabras.length > 1 && /\d/.test(palabras[palabras.length - 1]) ? palabras.slice(0, -1).join(' ') : palabras.slice(0, 2).join(' ');
     const tema = variantes.length || anime ? null : temaDe(texto);
     const escenas = tema ? [tema.en, ...tema.ideas.slice((pagina - 1) * 3, pagina * 3).map((x) => x.en)] : [];
     const mas = await buscarEn([
       (!conocido || anime) && wh(en, { vertical: false, pagina }),
-      ligera && ov(en),
+      (ligera || basta) && ov(en),
+      basta && cm(en, { pagina: pagina - 1 }),
       !ligera && !conocido && cm(en, { pagina: pagina - 1, selecta: false }),
       corta !== en && wh(corta, { pagina, vertical: null }),
       corta !== en && cm(corta, { pagina: pagina - 1 }),
@@ -240,9 +263,11 @@ export async function buscarImagenes(texto, { pantalla, fuentes = null, pagina =
     r = { grupos: [...r.grupos, ...mas.grupos, ...parecidas.grupos], fallos: r.fallos + mas.fallos + parecidas.fallos, total: r.total + mas.total + parecidas.total };
   }
   r.grupos.flat().forEach((i) => { i.nota = nota(i, pantalla) - (i.parecida ? 0.25 : 0); });
-  let todas = variadas(r.grupos);
+  // Las que se verían borrosas, fuera; si no hay otras, las mejores de esas
+  const buenas = r.grupos.map((l) => l.filter(nitida)); const hay = buenas.flat().length;
+  let todas = variadas(hay >= 6 || !r.grupos.flat().length ? buenas : r.grupos.map((l) => l.filter((i) => nitida(i) || Math.min(i.ancho / W, i.alto / H) >= 0.5)));
   // La foto «oficial» de Wikidata (la del artículo de la Wikipedia) va primero
-  if (t.imagen && pagina === 1) { const o = { ...t.imagen, vista: vistaDe(t.imagen) }; o.nota = nota(o, pantalla); todas = [o, ...todas]; }
+  if (t.imagen && pagina === 1 && !conocido && nitida(t.imagen)) { const o = { ...t.imagen, vista: vistaDe(t.imagen) }; o.nota = nota(o, pantalla); todas = [o, ...todas]; }
   return { imagenes: sinRepetir(todas), traduccion: t, fallos: r.fallos, total: r.total };
 }
 

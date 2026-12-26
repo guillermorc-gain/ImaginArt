@@ -45,6 +45,7 @@ object Movil {
             .put("materialYou", Build.VERSION.SDK_INT >= 31)
             .put("bloqueo", wm.isSetWallpaperAllowed && wm.isWallpaperSupported)
             .put("inicio", inicio ?: "").put("esInicio", inicio == c.packageName).put("inicioAntes", inicioAntes(c))
+            .put("datosMoviles", c.getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered == true)
             .put("tiendaTemas", TIENDAS.firstOrNull { instalada(c, it) } ?: JSONObject.NULL)
     }
 
@@ -64,10 +65,15 @@ object Movil {
         a.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    /** La pantalla de Android para elegir la pantalla de inicio (ImaginArt o la del móvil). */
-    fun elegirInicio(a: Activity) {
+    /** Apunta la pantalla de inicio que hay y ofrece la de ImaginArt. */
+    fun prepararInicio(a: Activity) {
         inicioActual(a)?.takeIf { it != a.packageName }?.let { a.getSharedPreferences("movil", Context.MODE_PRIVATE).edit().putString("inicioAntes", it).apply() }
         activarInicio(a, true)
+    }
+
+    /** La pantalla de Android para elegir la pantalla de inicio (ImaginArt o la del móvil). */
+    fun elegirInicio(a: Activity) {
+        prepararInicio(a)
         runCatching { a.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }.onFailure {
             runCatching { a.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
@@ -76,6 +82,26 @@ object Movil {
     fun abrirTemas(a: Activity): Boolean {
         TIENDAS.firstOrNull { instalada(a, it) }?.let { p -> return runCatching { a.startActivity(a.packageManager.getLaunchIntentForPackage(p)) }.isSuccess }
         return runCatching { a.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Fondo y estilo")) }.isSuccess
+    }
+
+    // Las apps de «Fondo y estilo»: ahí están los colores del móvil y el reloj de la pantalla de bloqueo
+    private val ESTILO = listOf("com.samsung.android.app.dressroom", "com.google.android.apps.wallpaper", "com.android.wallpaper", "com.motorola.personalize", "com.oplus.wallpapers", "com.oplus.uxdesign", "com.oneplus.wallpaper", "com.android.thememanager", "com.hihonor.android.thememanager", "com.huawei.android.thememanager", "com.bbk.theme")
+
+    /**
+     * Abre «Fondo y estilo» de la marca, por la parte de los colores (paleta) o la del bloqueo. Los nombres de sus
+     * pantallas cambian con cada versión: se miran las que la app tiene abiertas a las demás y se elige la que toca.
+     */
+    fun abrirEstilo(a: Activity, paleta: Boolean): Boolean {
+        val pm = a.packageManager; val busca = if (paleta) listOf("palette", "colortheme", "themingcolor") else listOf("keyguardeditor", "lockscreeneditor", "lockclock", "clockstyle")
+        for (p in ESTILO) {
+            val hay = runCatching { pm.getPackageInfo(p, PackageManager.GET_ACTIVITIES).activities }.getOrNull() ?: continue
+            val abiertas = hay.filter { it.exported && it.enabled && it.permission == null }
+            val orden = abiertas.filter { x -> busca.any { it in x.name.lowercase() } } + abiertas.filter { "wallpapersetting" in it.name.lowercase() }
+            for (x in orden) if (runCatching { a.startActivity(Intent().setComponent(ComponentName(p, x.name))) }.isSuccess) return true
+            if (runCatching { a.startActivity(Intent(Intent.ACTION_SET_WALLPAPER).setPackage(p)) }.isSuccess) return true
+            pm.getLaunchIntentForPackage(p)?.let { i -> if (runCatching { a.startActivity(i) }.isSuccess) return true }
+        }
+        return listOf(Intent("android.settings.WALLPAPER_SETTINGS"), Intent(Intent.ACTION_SET_WALLPAPER), Intent(Settings.ACTION_DISPLAY_SETTINGS)).any { runCatching { a.startActivity(it) }.isSuccess }
     }
 
     /** Donde cada marca deja cambiar la letra de todo el móvil. */
