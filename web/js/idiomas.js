@@ -12,6 +12,7 @@ const guardar = () => { try { const e = Object.entries(cache); localStorage.setI
 
 // Palabras que se buscan mucho y no son «cosas» de Wikidata (o que dan otra cosa): directas
 const DIRECTAS = {
+  'águila real': 'golden eagle', 'aguila real': 'golden eagle', 'búho real': 'eagle owl', 'pavo real': 'peacock', 'tigre blanco': 'white tiger', 'lobo ibérico': 'iberian wolf', 'oso polar': 'polar bear', 'caballito de mar': 'seahorse', 'fuegos artificiales': 'fireworks', 'vía láctea': 'milky way', 'arco iris': 'rainbow', 'campo de lavanda': 'lavender field',
   navidad: 'christmas', 'san valentin': 'valentine love hearts', 'san valentín': 'valentine love hearts', halloween: 'halloween', otoño: 'autumn', otono: 'autumn',
   invierno: 'winter snow', verano: 'summer beach', primavera: 'spring flowers', playa: 'beach', montaña: 'mountain', montana: 'mountain', nieve: 'snow', lluvia: 'rain',
   atardecer: 'sunset', amanecer: 'sunrise', noche: 'night sky', ciudad: 'city skyline', bosque: 'forest', mar: 'sea ocean', flores: 'flowers', gatos: 'cats', perros: 'dogs',
@@ -26,7 +27,17 @@ niebla fog,lluvia rain,tormenta storm,nieve snow,nevado snowy,nevada snowy,hielo
 invierno winter,verano summer,otono autumn,primavera spring,navidad christmas,ciudad city,calle street,casa house,cabana cabin,castillo castle,puente bridge,faro lighthouse,templo temple,torre tower,
 tren train,barco boat,avion airplane,coche car,coches cars,moto motorcycle,motos motorcycles,camino road,paisaje landscape,paisajes landscapes,luces lights,luz light,velas candles,cafe coffee,libro book,libros books,
 rojo red,roja red,rojos red,rojas red,azul blue,azules blue,verde green,verdes green,negro black,negra black,blanco white,blanca white,dorado gold,oro gold,rosado pink,morado purple,naranja orange,amarillo yellow,
-antiguo vintage,futurista futuristic,oscuro dark,oscura dark,bonito beautiful,abstracto abstract,minimalista minimalist,neon neon,acuarela watercolor,guitarra guitar,musica music,futbol football,espacio space,galaxia galaxy`
+antiguo vintage,futurista futuristic,oscuro dark,oscura dark,bonito beautiful,abstracto abstract,minimalista minimalist,neon neon,acuarela watercolor,guitarra guitar,musica music,futbol football,espacio space,galaxia galaxy,
+ola wave,olas waves,mares seas,rios rivers,lagos lakes,bosques forests,playas beaches,islas islands,cascadas waterfalls,volcan volcano,lava lava,arena sand,dunas dunes,coral coral,peces fish,pez fish,tiburon shark,tortuga turtle,
+pulpo octopus,medusa jellyfish,pinguino penguin,elefante elephant,jirafa giraffe,mono monkey,rana frog,abeja bee,colibri hummingbird,loro parrot,cisne swan,pavo peacock,conejo rabbit,ardilla squirrel,panda panda,gorila gorilla,
+planeta planet,planetas planets,tierra earth,marte mars,cometa comet,rayo lightning,rayos lightning,arcoiris rainbow,niebla fog,viento wind,escarcha frost,copos snowflakes,otonal autumn,nocturno night,nocturna night,
+calavera skull,fantasma ghost,bruja witch,calabaza pumpkin,calabazas pumpkins,vampiro vampire,angel angel,demonio demon,robot robot,guerrero warrior,samurai samurai,caballero knight,espada sword,corona crown,magia magic,
+corazon heart,corazones hearts,amor love,beso kiss,boda wedding,fiesta party,globos balloons,regalos gifts,regalo gift,fuegos fireworks,campanas bells,arbolito tree,chocolate chocolate,fresas strawberries,fruta fruit,frutas fruits,
+edificio building,edificios buildings,rascacielos skyscraper,iglesia church,catedral cathedral,palacio palace,ruinas ruins,jardin garden,ventana window,puerta door,escaleras stairs,carretera road,puerto harbor,molino windmill,
+deportivo sports,deportiva sports,deportivos sports,clasico classic,clasica classic,clasicos classic,carrera race,carreras racing,motor engine,camion truck,bicicleta bicycle,velero sailboat,submarino underwater,helicoptero helicopter,
+piano piano,violin violin,bateria drums,microfono microphone,baloncesto basketball,tenis tennis,surf surf,esqui ski,ajedrez chess,videojuegos videogame,anime anime,
+turquesa turquoise,gris gray,plata silver,plateado silver,marron brown,violeta violet,pastel pastel,colores colorful,colorido colorful,oscuros dark,claro light,brillante bright,gigante giant,pequeno small,salvaje wild,salvajes wild,
+cristal glass,madera wood,marmol marble,metal metal,humo smoke,tinta ink,geometrico geometric,textura texture,fondo background,arte art,cuadro painting,pintura painting,japones japanese,japonesa japanese`
   .split(',').map((x) => x.trim().split(' ')));
 const VACIAS = new Set('de del la el los las un una unos unas en con y a al por para sobre bajo entre'.split(' '));
 const sinAcentos = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');

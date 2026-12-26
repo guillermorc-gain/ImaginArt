@@ -4,8 +4,8 @@
 // Todo pasa por nativo.pedir (la app hace la petición, sin CORS).
 
 import { pedirJson } from './nativo.js';
-import { traducir } from './idiomas.js';
-import { planConocido } from './ideas.js';
+import { traducir, porPalabras } from './idiomas.js';
+import { temaDe, planConocido } from './ideas.js';
 
 const q = encodeURIComponent;
 const mezclar = (listas) => { const r = []; const max = Math.max(0, ...listas.map((l) => l.length)); for (let i = 0; i < max; i++) for (const l of listas) if (l[i]) r.push(l[i]); return r; };
@@ -173,19 +173,30 @@ export async function buscarImagenes(texto, { pantalla, fuentes = null, pagina =
     !ligera && usar('cleveland') && cleveland(en, pagina),
   ]);
   const cuantas = () => sinRepetir(r.grupos.flat()).length;
-  // Pocas: se piden también horizontales (se recortan) y, si la búsqueda es larga, con menos palabras
-  if (pagina === 1 && cuantas() < (ligera ? 4 : 24)) {
-    const corta = en.split(/\s+/).slice(0, 2).join(' ');
+  // Pocas: se piden también horizontales (se recortan), con menos palabras («ferrari 812» → «ferrari») y, si lo escrito
+  // habla de un tema conocido («olas del mar» → Océano), escenas de ese tema, que van detrás
+  if (cuantas() < (ligera ? 4 : 24) && (pagina === 1 || !ligera)) {
+    const palabras = en.split(/\s+/);
+    const corta = palabras.length > 1 && /\d/.test(palabras[palabras.length - 1]) ? palabras.slice(0, -1).join(' ') : palabras.slice(0, 2).join(' ');
+    const tema = conocido ? null : temaDe(texto);
+    const escenas = tema ? [tema.en, ...tema.ideas.slice((pagina - 1) * 3, pagina * 3).map((x) => x.en)] : [];
     const mas = await buscarEn([
-      usar('wallhaven') && wallhaven(en, { vertical: false }),
+      usar('wallhaven') && wallhaven(en, { vertical: false, pagina }),
       ligera && usar('openverse') && openverse(en),
-      corta !== en && usar('wallhaven') && wallhaven(corta),
-      corta !== en && usar('commons') && commons(corta),
-      !ligera && corta !== en && usar('openverse') && openverse(corta),
+      corta !== en && usar('wallhaven') && wallhaven(corta, { pagina }),
+      corta !== en && usar('commons') && commons(corta, { pagina: pagina - 1 }),
+      !ligera && corta !== en && usar('openverse') && openverse(corta, { pagina }),
     ]);
-    r = { grupos: [...r.grupos, ...mas.grupos], fallos: r.fallos + mas.fallos, total: r.total + mas.total };
+    const parecidas = await buscarEn(escenas.flatMap((v, i) => [usar('wallhaven') && wallhaven(v, { pagina: i ? 1 : pagina }), i < 2 && usar('commons') && commons(v, { pagina: i ? 0 : pagina - 1 })]));
+    // Casi nada: al menos, lo principal (traducido palabra a palabra va delante, «castle vintage»; en inglés, detrás, «golden eagle»)
+    if (cuantas() + mas.grupos.flat().length + parecidas.grupos.flat().length < 8 && palabras.length > 1) {
+      const p = porPalabras(texto) === en ? palabras[0] : palabras[palabras.length - 1]; const s = await buscarEn([usar('wallhaven') && wallhaven(p, { pagina }), usar('commons') && commons(p, { pagina: pagina - 1 }), !ligera && usar('openverse') && openverse(p, { pagina })]);
+      parecidas.grupos.push(...s.grupos); parecidas.fallos += s.fallos; parecidas.total += s.total;
+    }
+    parecidas.grupos.flat().forEach((x) => { x.parecida = true; });
+    r = { grupos: [...r.grupos, ...mas.grupos, ...parecidas.grupos], fallos: r.fallos + mas.fallos + parecidas.fallos, total: r.total + mas.total + parecidas.total };
   }
-  r.grupos.flat().forEach((i) => { i.nota = nota(i, pantalla); });
+  r.grupos.flat().forEach((i) => { i.nota = nota(i, pantalla) - (i.parecida ? 0.25 : 0); });
   let todas = variadas(r.grupos);
   // La foto «oficial» de Wikidata (la del artículo de la Wikipedia) va primero
   if (t.imagen && pagina === 1) { const o = { ...t.imagen, vista: vistaDe(t.imagen) }; o.nota = nota(o, pantalla); todas = [o, ...todas]; }
