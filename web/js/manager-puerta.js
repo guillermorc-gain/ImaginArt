@@ -3,8 +3,9 @@
 // Copia este archivo a la app y, cuando sepas quién ha entrado:
 //   import ManagerPuerta from './manager-puerta.js';
 //   ManagerPuerta.vigilar({ app: 'alimentai', nombre: 'AlimentAi', correo: () => usuario?.email });
-// Se vuelve a comprobar cada 2 minutos y al volver a la app. Sin cuenta (aún no ha entrado) solo se tapa si has
-// bloqueado este dispositivo en Manager Dev (sale como «Sin cuenta · …»; necesita manager-stats.js en la app).
+// Con la app a la vista se vuelve a comprobar cada 5 minutos (cada 2 si está tapada; cada hora si es una ventana detrás de
+// otras, y al volver a ella). Sin cuenta (aún no ha entrado) solo se tapa si has bloqueado este dispositivo en Manager Dev
+// (sale como «Sin cuenta · …»; necesita manager-stats.js en la app).
 // Tus dos cuentas entran siempre. Sin conexión con Manager Dev, vale lo último que se supo.
 // Quien no está invitado puede pulsar «Solicitar invitación»: te llega a Manager Dev (Usuarios) para aceptarla.
 
@@ -143,13 +144,22 @@ function tapar(sin, correo, nombre, solicitud = null) {
 }
 
 let cfg = null;
+const correoDeAhora = () => { try { return String(cfg.correo() || '').trim().toLowerCase(); } catch { return ''; /* aún no */ } };
+// Cada comprobación son hasta 3 lecturas del límite gratis de Firestore (50.000 al día entre todas tus apps): solo con la
+// app a la vista, cada 2 minutos si está tapada (esperando la invitación), cada 5 (o `cada`) si ya se puede usar y cada hora si es una
+// ventana de ordenador detrás de otras (también está «a la vista»). Si cambia la cuenta, en menos de un minuto.
+let ultimaMirada = 0; let correoMirado = '';
+function mirarSiToca() {
+  if (!cfg || document.visibilityState !== 'visible') return;
+  const cada = (document.getElementById('manager-puerta') ? 2 : (document.hasFocus?.() ?? true) ? cfg.cada : Math.max(60, cfg.cada)) * 60_000;
+  if (correoDeAhora() !== correoMirado || Date.now() - ultimaMirada >= cada - 2000) mirar();
+}
 async function mirar() {
   if (!cfg) return;
+  ultimaMirada = Date.now(); correoMirado = correoDeAhora();
   // El dispositivo bloqueado, con cuenta o sin ella
   if (await dispositivoBloqueado(cfg.app)) { tapar(true, null, cfg.nombre); return; }
-  let correo = null;
-  try { correo = cfg.correo(); } catch { /* aún no */ }
-  correo = String(correo || '').trim().toLowerCase();
+  const correo = correoDeAhora();
   if (!correo.includes('@')) { tapar(false); return; }
   const si = await puedeEntrar(cfg.app, correo);
   tapar(si === false, correo, cfg.nombre, si === false ? await estadoSolicitud(cfg.app, correo) : null);
@@ -163,15 +173,17 @@ const ManagerPuerta = {
   /**
    * app: su id en Manager Dev; nombre: el de la app; correo: función que devuelve el correo de quien ha entrado;
    * nombreUsuario (opcional): función con su nombre, para la solicitud de invitación;
-   * salir (opcional): función que cierra la sesión, para «Entrar con otra cuenta».
+   * salir (opcional): función que cierra la sesión, para «Entrar con otra cuenta»;
+   * cada (opcional): minutos entre comprobaciones de quien ya puede entrar (5, o más para gastar menos).
    */
-  vigilar({ app, nombre, correo, nombreUsuario, salir }) {
+  vigilar({ app, nombre, correo, nombreUsuario, salir, cada }) {
     const primera = !cfg;
-    cfg = { app, nombre, correo, nombreUsuario, salir };
+    cfg = { app, nombre, correo, nombreUsuario, salir, cada: Math.max(5, Number(cada) || 5) };
     mirar();
     if (primera) {
-      setInterval(mirar, 2 * 60_000);
-      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') mirar(); });
+      setInterval(mirarSiToca, 60_000);
+      document.addEventListener('visibilitychange', mirarSiToca);
+      window.addEventListener('focus', mirarSiToca);
     }
   },
   /** Volver a mirar ya (p. ej. justo al entrar o al cambiar de cuenta). */

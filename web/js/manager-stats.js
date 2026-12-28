@@ -15,7 +15,7 @@ const CLAVE = 'AIzaSyAiQyZmm4MEOb2Qdl0ByuNjWWxWxF9aVEY';
 const BASE = `https://firestore.googleapis.com/v1/projects/${PROYECTO}/databases/(default)/documents`;
 
 // usuario: a quién se apuntan los eventos (la cuenta, si ha entrado); instalacion: este dispositivo (uno por instalación)
-const cfg = { app: '', version: '', plataforma: 'web', usuario: '', instalacion: '', inicio: 0, listo: false, equipo: '' };
+const cfg = { app: '', version: '', plataforma: 'web', usuario: '', instalacion: '', inicio: 0, listo: false, equipo: '', fallos: new Map(), enviados: 0 };
 // Lo que se pide antes de que termine iniciar() espera aquí (p. ej. el usuario que entra al abrir la app)
 let avisarListo;
 const listo = new Promise((r) => { avisarListo = r; });
@@ -68,47 +68,87 @@ const pedir = (ruta, cuerpo, metodo = 'POST') => fetch(`${BASE}${ruta}${ruta.inc
   method: metodo, headers: { 'Content-Type': 'application/json' }, body: cuerpo ? JSON.stringify(cuerpo) : undefined, keepalive: true,
 }).catch(() => null);
 
+// Cada cuántos minutos se escribe en Firestore, como mucho (límite gratis: 20.000 escrituras al día entre todas tus
+// apps). LATIDO va también en el documento: así Manager Dev sabe cuánto esperar antes de dar a alguien por desconectado
+const LATIDO = 5; const USO = 10;
+let ultimaSenal = 0;
+
 /** Crea o actualiza el usuario (con sesiones +1 y la fecha de alta la primera vez). */
 async function guardarUsuario(extra, sumarSesion, id = cfg.usuario) {
   const nombre = `projects/${PROYECTO}/databases/(default)/documents/managerApps/${cfg.app}/usuarios/${id}`;
-  const datos = { plataforma: cfg.plataforma, version: cfg.version, dispositivo: dispositivo(), idioma: navigator.language, ultima: new Date(), ...extra };
+  const datos = { plataforma: cfg.plataforma, version: cfg.version, dispositivo: dispositivo(), idioma: navigator.language, ultima: new Date(), latido: LATIDO, ...extra };
   const transformaciones = [{ fieldPath: 'alta', minimum: { integerValue: String(Date.now()) } }];
   if (sumarSesion) transformaciones.push({ fieldPath: 'sesiones', increment: { integerValue: '1' } });
-  await pedir(':commit', { writes: [{ update: { name: nombre, fields: campos(datos) }, updateMask: { fieldPaths: Object.keys(datos) }, updateTransforms: transformaciones }] });
+  if (id === cfg.instalacion) ultimaSenal = Date.now();
+  return pedir(':commit', { writes: [{ update: { name: nombre, fields: campos(datos) }, updateMask: { fieldPaths: Object.keys(datos) }, updateTransforms: transformaciones }] });
 }
 
 // Mientras la app se usa, cada 5 minutos «última vez» en el documento de este dispositivo (Manager Dev enseña «en
 // línea» a la persona si alguno de sus dispositivos ha dado señales hace poco). Solo si se está usando: en el
 // ordenador una ventana detrás de otras también está «a la vista», y cada señal es una escritura del límite gratis
-// de Firestore (con el foco, o tocada en los últimos 5 minutos)
+// de Firestore (con el foco, o tocada hace poco). Al volver a la app, solo si hace rato de la última
 let ultimoToque = Date.now();
 for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) window.addEventListener(ev, () => { ultimoToque = Date.now(); }, { passive: true, capture: true });
 function latido() {
   if (!cfg.listo || document.visibilityState !== 'visible') return;
-  if (!(document.hasFocus?.() ?? true) && Date.now() - ultimoToque > 5 * 60_000) return;
+  if (!(document.hasFocus?.() ?? true) && Date.now() - ultimoToque > LATIDO * 60_000) return;
+  // Se mira cada minuto, pero se manda cada 5: salir y volver a entrar no cuenta cada vez, y nunca pasan más de 6 (lo que
+  // Manager Dev da por «en línea»)
+  if (Date.now() - ultimaSenal < LATIDO * 60_000 - 2000) return;
+  ultimaSenal = Date.now();
   pedir(':commit', { writes: [{ update: { name: `projects/${PROYECTO}/databases/(default)/documents/managerApps/${cfg.app}/usuarios/${cfg.instalacion}`, fields: campos({ ultima: new Date() }) },
     updateMask: { fieldPaths: ['ultima'] }, currentDocument: { exists: true } }] });
 }
 
 // El uso: en vez de un documento por evento (una escritura cada vez), se junta lo que pasa y se apunta como mucho cada
-// 5 minutos (y al dejar de usar la app) en un documento por persona y día: managerApps/{app}/uso/{día}_{usuario},
+// 10 minutos (y al dejar de usar la app) en un documento por persona y día: managerApps/{app}/uso/{día}_{usuario},
 // con cuántas veces pasó cada cosa (n), por horas (h), las sesiones y los minutos. Con muchos usuarios es lo que
 // hace que no se acabe el límite gratis de Firestore.
 let uso = null; let temporizadorUso = null;
 const nombreCampo = (k) => (/^[A-Za-z_][A-Za-z_0-9]*$/.test(k) ? k : `\`${String(k).replace(/[\\`]/g, '\\$&')}\``);
+// Al dejar la app se envía si hace 5 minutos de la última vez; si no, se guarda en el dispositivo por si el sistema la cierra
+// (sale con el temporizador, o al volver a abrirla). Así entrar y salir muchas veces no es una escritura cada vez.
+// Cada pestaña guarda lo suyo. Otra que se abra lo envía por ella, y entonces la primera ya no: nada se cuenta dos veces.
+let ultimoUso = 0; let usoGuardado = false;
+const pestana = Math.random().toString(36).slice(2);
+const claveUso = (p) => `manager-stats-uso:${cfg.app}:${p}`;
+/** Lo guardado, quitándolo. null si ya no está. */
+function coger(clave) { try { const v = localStorage.getItem(clave); localStorage.removeItem(clave); return v; } catch { return null; } }
+function repasarGuardado() {
+  if (usoGuardado && coger(claveUso(pestana)) === null) uso = null; // lo ha enviado otra pestaña
+  usoGuardado = false;
+}
+function alDejarla() {
+  if (!uso) return;
+  if (Date.now() - ultimoUso >= 5 * 60_000) { enviarUso(); return; }
+  try { localStorage.setItem(claveUso(pestana), JSON.stringify(uso)); usoGuardado = true; } catch { enviarUso(); }
+}
+/** Al abrir la app: lo que se quedó sin enviar la última vez. */
+function recuperarUso() {
+  let claves = []; try { claves = Object.keys(localStorage).filter((k) => k.startsWith(claveUso(''))); } catch { /* sin almacenamiento */ }
+  for (const k of claves) {
+    try { const u = JSON.parse(coger(k) || 'null'); if (u?.usuario && u.n && u.h) mandarUso(u); } catch { /* a medias */ }
+  }
+}
 function apuntarUso(tipo, datos) {
+  repasarGuardado();
   uso = uso || { usuario: cfg.usuario, n: {}, h: {}, sesiones: 0, minutos: 0 };
   if (tipo === 'sesion') uso.sesiones++;
   else uso.n[tipo] = (uso.n[tipo] || 0) + 1;
   if (tipo === 'sesion_fin') uso.minutos += Math.max(0, Math.round(Number(datos?.minutos) || 0));
   const hora = String(new Date().getHours());
   uso.h[hora] = (uso.h[hora] || 0) + 1;
-  if (!temporizadorUso) temporizadorUso = setTimeout(enviarUso, 5 * 60_000);
+  if (!temporizadorUso) temporizadorUso = setTimeout(enviarUso, USO * 60_000);
 }
 function enviarUso() {
   clearTimeout(temporizadorUso); temporizadorUso = null;
+  repasarGuardado();
   const u = uso; uso = null;
   if (!u || !cfg.listo) return;
+  ultimoUso = Date.now();
+  mandarUso(u);
+}
+function mandarUso(u) {
   const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
   const dia = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
   const mas = (campo, n) => ({ fieldPath: campo, increment: { integerValue: String(n) } });
@@ -130,6 +170,8 @@ const ManagerStats = {
     cfg.instalacion = await huella(`${app}:${idAnonimo()}`);
     cfg.usuario = recordado('usuario') || cfg.instalacion;
     cfg.listo = true;
+    ultimaSenal = Date.now(); // la primera señal va con el usuario, aquí abajo
+    recuperarUso();
     window.addEventListener('error', (e) => ManagerStats.fallo(e.error || e.message));
     window.addEventListener('unhandledrejection', (e) => ManagerStats.fallo(e.reason));
     document.addEventListener('visibilitychange', () => {
@@ -138,8 +180,8 @@ const ManagerStats = {
         cfg.inicio = 0;
       } else if (document.visibilityState === 'visible' && !cfg.inicio) { cfg.inicio = Date.now(); ManagerStats.evento('sesion'); }
     });
-    setInterval(latido, 5 * 60_000);
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') latido(); else enviarUso(); });
+    setInterval(latido, 60_000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') latido(); else alDejarla(); });
     window.addEventListener('pagehide', enviarUso);
     // Cuelgues: con la página a la vista, un temporizador de 1 s. Si entre dos tics pasan más de 5 s, la página ha
     // estado parada (no respondía): se apunta como fallo «cuelgue», con cuánto duró (como mucho uno cada 10 minutos).
@@ -165,13 +207,18 @@ const ManagerStats = {
   async usuario({ id, correo, nombre, foto, datos } = {}) {
     await listo;
     if (!correo && !id) return;
+    const c = correo ? correo.toLowerCase() : undefined;
+    const cuenta = await huella(`${cfg.app}:${c || id.toLowerCase()}`);
+    // Lo que hoy ya se apuntó igual no se vuelve a escribir (la versión y la sesión las apunta iniciar)
+    const marca = async (x) => `${new Date().toDateString()} ${await huella(JSON.stringify([cuenta, cfg.instalacion, cfg.version, x]))}`;
+    const suyo = await marca([c, nombre]); const todo = await marca([c, nombre, foto, datos]);
     // El dispositivo pasa a ser de esta persona (así Manager Dev sabe en cuántos y en cuáles tiene la app)
-    await guardarUsuario({ correo: correo ? correo.toLowerCase() : undefined, nombre, anonimo: true }, false, cfg.instalacion);
-    enviarUso(); // lo de antes de entrar, a nombre de este dispositivo
-    cfg.usuario = await huella(`${cfg.app}:${(correo || id).toLowerCase()}`);
-    recordar('usuario', cfg.usuario);
-    if (correo) recordar('correo', correo.toLowerCase());
-    await guardarUsuario({ correo: correo ? correo.toLowerCase() : undefined, nombre, foto, datos, anonimo: false }, false);
+    if (recordado('dispositivo') !== suyo && (await guardarUsuario({ correo: c, nombre, anonimo: true }, false, cfg.instalacion))?.ok) recordar('dispositivo', suyo);
+    if (cfg.usuario !== cuenta) { enviarUso(); cfg.usuario = cuenta; } // lo de antes de entrar, a nombre de este dispositivo
+    recordar('usuario', cuenta);
+    if (c) recordar('correo', c);
+    if (recordado('cuenta') === todo) return;
+    if ((await guardarUsuario({ correo: c, nombre, foto, datos, anonimo: false }, false))?.ok) recordar('cuenta', todo);
     // Si estaba invitado, la invitación pasa a aceptada en Manager Dev (sin esperar: no frena la entrada)
     if (correo) ManagerStats.invitacion(correo, { aceptar: true }).catch(() => {});
   },
@@ -179,18 +226,23 @@ const ManagerStats = {
   evento(tipo, datos) {
     if (!cfg.listo) { listo.then(() => ManagerStats.evento(tipo, datos)); return; }
     apuntarUso(String(tipo).slice(0, 40), datos);
-    // Al dejar de usar la app (sesion_fin), enseguida: puede que no vuelva a haber ocasión
-    if (tipo === 'sesion_fin') enviarUso();
+    // Al dejar de usar la app (sesion_fin), enseguida (enviado o guardado): puede que no vuelva a haber ocasión
+    if (tipo === 'sesion_fin') alDejarla();
   },
   /** Un error (se llama solo con los errores sin capturar). */
   fallo(error, contexto) {
     if (!cfg.listo || !error) return;
     const e = error instanceof Error ? error : new Error(String(error));
+    // El mismo fallo, una vez cada 10 minutos, y 50 en total por arranque: uno que se repite sin parar gastaría él solo
+    // todas las escrituras gratis del día
+    const cual = `${e.name}: ${e.message}`.slice(0, 200);
+    if (cfg.enviados >= 50 || Date.now() - (cfg.fallos.get(cual) || 0) < 10 * 60_000) return;
+    cfg.fallos.set(cual, Date.now()); cfg.enviados++;
     pedir(`/managerApps/${cfg.app}/fallos`, { fields: campos({ mensaje: `${e.name}: ${e.message}`.slice(0, 2000), pila: (e.stack || '').slice(0, 3800), contexto,
       usuario: cfg.usuario, plataforma: cfg.plataforma, version: cfg.version, dispositivo: dispositivo(), fecha: new Date() }) });
   },
   /** Al cerrar sesión: lo siguiente va otra vez a este dispositivo, sin cuenta. */
-  salir() { enviarUso(); cfg.usuario = cfg.instalacion; recordar('usuario', ''); recordar('correo', ''); },
+  salir() { enviarUso(); cfg.usuario = cfg.instalacion; for (const k of ['usuario', 'correo', 'dispositivo', 'cuenta']) recordar(k, ''); },
   /** Los permisos que le has puesto a este usuario en Manager Dev. */
   async permisos() {
     await listo;
